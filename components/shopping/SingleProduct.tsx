@@ -46,6 +46,7 @@ import toast from "react-hot-toast";
 import { isFavorite, toggleFavorite } from "@/lib/favorites";
 import { useLanguage } from "@/context/language-context";
 import SingleProductSkeleton from "./SingleProductSkeleton";
+import ProductReviews from "./ProductReviews";
 import { trackViewItem, trackAddToCart, trackBeginCheckout } from "@/lib/gtm";
 
 // ---------------- TYPES ----------------
@@ -1143,10 +1144,13 @@ export default function SingleProduct({
             
             {/* Rating Badge & Category Tag */}
             <div className="flex items-center gap-2.5 flex-wrap">
-              <span className="inline-flex items-center gap-1.5 bg-emerald-50 text-emerald-900 border border-emerald-200 text-xs font-bold px-3 py-1 rounded-full shadow-2xs">
+              <a
+                href="#reviews"
+                className="inline-flex items-center gap-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 text-xs font-bold px-3 py-1 rounded-full shadow-2xs transition-colors cursor-pointer"
+              >
                 <span className="w-2 h-2 rounded-full bg-emerald-600 animate-ping inline-block" />
                 <Star size={13} className="fill-amber-500 text-amber-500" /> {rating} ({reviewCount.toLocaleString()} {t("Customer Reviews")})
-              </span>
+              </a>
               <span className="text-xs font-bold uppercase tracking-wider text-emerald-800 bg-emerald-100/70 px-3 py-1 rounded-full">
                 {t(product.category)}
               </span>
@@ -1510,74 +1514,13 @@ export default function SingleProduct({
         </div>
       </section>
 
-      {/* ---------------- 6. CUSTOMERS SPEAK / VERIFIED REVIEWS ---------------- */}
-      <section className="py-14 px-4 sm:px-6 max-w-7xl mx-auto space-y-8">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-stone-200 pb-6">
-          <div>
-            <span className="text-xs font-black uppercase tracking-wider text-emerald-800 bg-emerald-100 px-3 py-1 rounded-full">
-              {t("CUSTOMERS SPEAK")}
-            </span>
-            <h2 className="text-2xl sm:text-3xl font-black text-stone-950 mt-2">
-              {t("Verified Buyer Experiences")}
-            </h2>
-          </div>
-          <div className="flex items-center gap-3">
-            <div className="text-2xl font-black text-stone-950">4.9 ★</div>
-            <div className="text-xs text-stone-500 font-semibold">
-              {t("Based on")} {reviewCount}+ {t("verified buyers")}
-            </div>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {(showAllReviews ? reviewsList : reviewsList.slice(0, 3)).map((rev: any, idx: number) => (
-            <div key={idx} className="bg-white border border-stone-200 p-6 rounded-2xl space-y-3.5 shadow-2xs">
-              <div className="flex items-center justify-between">
-                <div className="flex text-amber-500">
-                  {[...Array(rev.rating)].map((_, i) => (
-                    <Star key={i} size={14} className="fill-amber-500" />
-                  ))}
-                </div>
-                <span className="text-[11px] text-stone-400 font-medium">{translateText(rev.date, rev.dateHi)}</span>
-              </div>
-              <p className="text-xs sm:text-sm text-stone-700 leading-relaxed italic">
-                "{translateText(rev.comment, rev.commentHi)}"
-              </p>
-              <div className="flex items-center justify-between pt-3 border-t border-stone-100">
-                <div className="flex flex-col">
-                  <span className="text-xs font-bold text-stone-900">{rev.name}</span>
-                  {rev.location && (
-                    <span className="text-[10px] text-stone-400 font-medium">{translateText(rev.location, rev.locationHi)}</span>
-                  )}
-                </div>
-                <span className="text-[10px] bg-emerald-100 text-emerald-800 font-extrabold px-2 py-0.5 rounded-full flex items-center gap-1">
-                  <BadgeCheck size={12} /> {t("Verified Buyer")}
-                </span>
-              </div>
-            </div>
-          ))}
-        </div>
-
-        {reviewsList.length > 3 && (
-          <div className="text-center pt-2">
-            <button
-              onClick={() => setShowAllReviews(!showAllReviews)}
-              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full border border-stone-300 bg-white hover:bg-stone-50 text-stone-800 font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer active:scale-95"
-            >
-              <span>
-                {showAllReviews
-                  ? t("Show Less Reviews")
-                  : `${t("View More Reviews")} (${reviewsList.length - 3}+)`}
-              </span>
-              <ChevronDown
-                className={`size-4 transition-transform duration-300 ${
-                  showAllReviews ? "rotate-180 text-emerald-700" : ""
-                }`}
-              />
-            </button>
-          </div>
-        )}
-      </section>
+      {/* ---------------- 6. RATINGS & REVIEWS (DATABASE DRIVEN) ---------------- */}
+      <div id="reviews">
+        <ProductReviews
+          productId={String(product?._id || product?.id || id)}
+          productName={product?.name || product?.title || ""}
+        />
+      </div>
 
 
 

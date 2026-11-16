@@ -63,7 +63,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
         <link
           rel="preload"
           as="image"
-          href="/tul-web2.webp"
+          href="/1heroweb.png"
           media="(min-width: 768px)"
         />
         <link

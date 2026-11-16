@@ -10,37 +10,37 @@ import { useLanguage } from "@/context/language-context";
 const slides = [
   {
     id: 1,
-    desktopImage: "/tul-web2.webp",
+    desktopImage: "/1heroweb.png",
     mobileImage: "/tul-mob1.webp",
     alt: "Piles Care - Relief, Comfort, Freedom",
   },
   {
     id: 2,
-    desktopImage: "/tul-web3.webp",
+    desktopImage: "/2heroweb.png",
     mobileImage: "/tul-mob2.webp",
     alt: "Pure Shilajit - Vitality and Vigor",
   },
   {
     id: 3,
-    desktopImage: "/tul-web1.webp",
+    desktopImage: "/3heroweb.png",
     mobileImage: "/tul-mob3.webp",
     alt: "Veda Shakti - Natural Power, Stronger You",
   },
   {
     id: 4,
-    desktopImage: "/tul-web4.webp",
+    desktopImage: "/4heroweb.png",
     mobileImage: "/tul-mob4.webp",
     alt: "Tulsi Veda Premium Wellness",
   },
   {
     id: 5,
-    desktopImage: "/tul-web5.webp",
+    desktopImage: "/5heroweb.png",
     mobileImage: "/tul-mob5.webp",
     alt: "Pure Ayurvedic Formulations",
   },
   {
     id: 6,
-    desktopImage: "/tul-web6.webp",
+    desktopImage: "/6heroweb.png",
     mobileImage: "/tul-mob6.webp",
     alt: "Natural Health & Vitality",
   },
@@ -159,7 +159,7 @@ export default function Hero() {
           </div>
 
           {/* Interactive Button Overlay */}
-          <div className="absolute left-1/2 -translate-x-1/2 md:left-[8%] md:translate-x-0 top-[52%] xs:top-[54%] sm:top-[58%] md:top-[63%] bottom-auto flex flex-row items-center gap-3 sm:gap-4 md:gap-6 z-10 w-max pointer-events-auto">
+          <div className="absolute left-1/2 -translate-x-1/2 md:left-[8%] md:translate-x-0 top-[50%] xs:top-[52%] sm:top-[56%] md:top-[63%] bottom-auto flex flex-row items-center gap-3 sm:gap-4 md:gap-6 z-10 w-max pointer-events-auto">
             <Link href="/shop">
               <button className="group relative inline-flex items-center justify-center bg-[#7db73c] hover:bg-[#72a635] text-white font-semibold rounded-full shadow-[0_4px_12px_rgba(125,183,60,0.25)] hover:shadow-[0_6px_18px_rgba(125,183,60,0.35)] transition-all duration-300 transform active:scale-95 cursor-pointer text-xs xs:text-sm sm:text-sm md:text-base lg:text-lg py-2.5 xs:py-3 sm:py-2.5 md:py-3 lg:py-3.5 px-5 xs:px-7 sm:px-6 md:px-8 lg:px-10">
                 <span>{t("Shop Now")}</span>
@@ -199,11 +199,10 @@ export default function Hero() {
           <button
             key={index}
             onClick={() => goToSlide(index)}
-            className={`transition-all duration-300 rounded-full cursor-pointer ${
-              index === current
+            className={`transition-all duration-300 rounded-full cursor-pointer ${index === current
                 ? "bg-emerald-700 w-5 sm:w-8 h-1 sm:h-1.5"
                 : "bg-emerald-900/30 w-1 sm:w-1.5 h-1 sm:h-1.5 hover:bg-emerald-900/50"
-            }`}
+              }`}
             aria-label={`Go to slide ${index + 1}`}
           />
         ))}

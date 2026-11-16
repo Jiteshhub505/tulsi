@@ -5,9 +5,9 @@ import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
 
 const HERO_IMAGES = [
-  "/tul-web2.webp",
+  "/1heroweb.png",
   "/tul-mob1.webp",
-  "/tul-web3.webp",
+  "/2heroweb.png",
   "/tul-mob2.webp",
 ];
 
