@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 
 import { useLanguage } from "@/context/language-context";
 import { getOptimizedImageUrl } from "@/lib/image-utils";
+import { trackSelectItem } from "@/lib/gtm";
 
 type Product = {
   id: string;
@@ -101,6 +102,9 @@ export default function CategoryProductGrid({
                   key={prodId}
                   href={`/shop/${prodId}`}
                   prefetch={true}
+                  onClick={() =>
+                    trackSelectItem(product, idx + 1, category)
+                  }
                 >
                   <Card
                     className={cn(

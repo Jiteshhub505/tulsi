@@ -41,6 +41,13 @@ type Product = {
 };
 
 import { useLanguage } from "@/context/language-context";
+import {
+  trackSelectItem,
+  trackViewItemList,
+  trackNavigationClick,
+  trackButtonClick,
+  trackDropdownSelect,
+} from "@/lib/gtm";
 
 
 // ─── Static category config ────────────────────────────────────────
@@ -133,6 +140,12 @@ function ProductCard({ product }: { product: Product }) {
   const handleFavClick = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
+    trackButtonClick({
+      button_name: "toggle_favorite",
+      button_location: "shop_catalog",
+      product_id: prodId,
+      product_name: product.name,
+    });
     toggleFavorite(prodId);
   };
 
@@ -157,6 +170,9 @@ function ProductCard({ product }: { product: Product }) {
   return (
     <Link
       href={`/shop/${prodId}`}
+      onClick={() =>
+        trackSelectItem(product, undefined, "Shop Catalog")
+      }
       className="group flex flex-col bg-white rounded-2xl sm:rounded-3xl border border-stone-200/90 overflow-hidden hover:shadow-xl transition-all duration-300 hover:-translate-y-1 relative"
     >
       {/* Image */}
@@ -261,6 +277,14 @@ function ShopPageContent() {
     refetchOnMount: "always",
     refetchOnWindowFocus: true,
   });
+
+  const hasTrackedShopList = React.useRef(false);
+  React.useEffect(() => {
+    if (products.length > 0 && !hasTrackedShopList.current) {
+      hasTrackedShopList.current = true;
+      trackViewItemList(products, "Shop Catalog");
+    }
+  }, [products]);
 
   const { data: categories = [] } = useQuery<string[]>({
     queryKey: ["all-categories"],
@@ -382,6 +406,12 @@ function ShopPageContent() {
               <button
                 key={cat}
                 onClick={() => {
+                  trackNavigationClick({
+                    menu_name: "shop_sidebar_categories",
+                    item_name: cat,
+                    link_url: `/shop?category=${encodeURIComponent(cat)}`,
+                    location: "shop_sidebar",
+                  });
                   setSelectedCategory(cat);
                   setSidebarOpen(false);
                 }}
@@ -528,7 +558,14 @@ function ShopPageContent() {
                     <div className="relative">
                       <select
                         value={sortBy}
-                        onChange={(e) => setSortBy(e.target.value)}
+                        onChange={(e) => {
+                          trackDropdownSelect({
+                            dropdown_name: "shop_sort",
+                            selected_value: e.target.value,
+                            location: "shop_toolbar",
+                          });
+                          setSortBy(e.target.value);
+                        }}
                         className="appearance-none bg-white border border-stone-300 rounded-xl text-sm 2xl:text-base text-stone-700 pl-3 pr-10 py-2 2xl:py-2.5 cursor-pointer hover:border-emerald-600 transition-all outline-none focus:ring-2 focus:ring-emerald-500"
                       >
                         {SORT_OPTIONS.map((opt) => (

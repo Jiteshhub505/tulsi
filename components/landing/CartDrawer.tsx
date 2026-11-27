@@ -22,7 +22,12 @@ export type ProductType = {
 };
 
 import { useLanguage } from "@/context/language-context";
-import { trackBeginCheckout, trackViewCart } from "@/lib/gtm";
+import {
+  trackBeginCheckout,
+  trackViewCart,
+  trackAddToCart,
+  trackRemoveFromCart,
+} from "@/lib/gtm";
 
 export default function CartDrawer() {
   const { t, translateText } = useLanguage();
@@ -79,6 +84,7 @@ export default function CartDrawer() {
         if (p.productId !== productId) return p;
         if (p.quantity > 1) {
           const updated = p.quantity - 1;
+          trackRemoveFromCart(p, 1);
           debouncedServer(p.productId, updated, p.cartItemId);
           return { ...p, quantity: updated };
         }
@@ -92,6 +98,7 @@ export default function CartDrawer() {
       prev.map((p) => {
         if (p.productId !== productId) return p;
         const updated = p.quantity + 1;
+        trackAddToCart(p, 1);
         debouncedServer(p.productId, updated, p.cartItemId);
         return { ...p, quantity: updated };
       })
@@ -99,6 +106,10 @@ export default function CartDrawer() {
   };
 
   const removeItem = async (productId: number, cartItemId: string) => {
+    const itemToRemove = products.find((p) => p.productId === productId);
+    if (itemToRemove) {
+      trackRemoveFromCart(itemToRemove, itemToRemove.quantity);
+    }
     setProducts((prev) => prev.filter((p) => p.productId !== productId));
     try {
       const response = await axios.delete("/api/cart/deletecart", {

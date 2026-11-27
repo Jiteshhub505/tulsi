@@ -5,7 +5,13 @@ import Image from "next/image";
 import { X, ShieldCheck, CheckCircle2, Loader2, ArrowRight, Smartphone } from "lucide-react";
 import axios from "axios";
 import toast from "react-hot-toast";
-import { trackUserVerified } from "@/lib/gtm";
+import {
+  trackUserVerified,
+  trackLogin,
+  trackFormStart,
+  trackFormSubmit,
+  trackFormError,
+} from "@/lib/gtm";
 
 interface LoginModalProps {
   isOpen: boolean;
@@ -20,11 +26,25 @@ export default function LoginModal({ isOpen, onClose, onSuccess }: LoginModalPro
   const [step, setStep] = useState<"phone" | "otp">("phone");
   const [loading, setLoading] = useState(false);
 
+  React.useEffect(() => {
+    if (isOpen) {
+      trackFormStart({
+        form_name: "sms_login_modal",
+        form_location: "login_popup",
+      });
+    }
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
   const handleSendOtp = async () => {
     const cleanPhone = phone.replace(/\D/g, "").slice(-10);
     if (cleanPhone.length !== 10) {
+      trackFormError({
+        form_name: "sms_login_modal",
+        field_name: "phone",
+        error_message: "Please enter a valid 10-digit mobile number",
+      });
       toast.error("Please enter a valid 10-digit mobile number");
       return;
     }
@@ -33,13 +53,27 @@ export default function LoginModal({ isOpen, onClose, onSuccess }: LoginModalPro
     try {
       const res = await axios.post("/api/rewards/send-otp", { phone: cleanPhone });
       if (res.data.success) {
+        trackFormSubmit({
+          form_name: "sms_login_send_otp",
+          is_success: true,
+        });
         setSessionId(res.data.sessionId || "");
         setStep("otp");
         toast.success(res.data.message || "OTP sent to your mobile via SMS!");
       } else {
+        trackFormSubmit({
+          form_name: "sms_login_send_otp",
+          is_success: false,
+          error_message: res.data.message || "Failed to send SMS OTP",
+        });
         toast.error(res.data.message || "Failed to send SMS OTP");
       }
     } catch (err: any) {
+      trackFormSubmit({
+        form_name: "sms_login_send_otp",
+        is_success: false,
+        error_message: err?.response?.data?.message || "Failed to send SMS OTP",
+      });
       toast.error(err?.response?.data?.message || "Failed to send SMS OTP");
     } finally {
       setLoading(false);
@@ -48,6 +82,11 @@ export default function LoginModal({ isOpen, onClose, onSuccess }: LoginModalPro
 
   const handleVerifyOtp = async () => {
     if (!otp || otp.trim().length < 4) {
+      trackFormError({
+        form_name: "sms_login_modal",
+        field_name: "otp",
+        error_message: "Please enter the OTP sent to your phone",
+      });
       toast.error("Please enter the OTP sent to your phone");
       return;
     }
@@ -67,7 +106,12 @@ export default function LoginModal({ isOpen, onClose, onSuccess }: LoginModalPro
           localStorage.setItem("tulsi_wallet", JSON.stringify(res.data.wallet));
         }
         const customerId = res.data.wallet?.userId || res.data.wallet?.id || cleanPhone;
-        trackUserVerified(customerId);
+        trackFormSubmit({
+          form_name: "sms_login_verify_otp",
+          is_success: true,
+        });
+        trackLogin("sms_otp");
+        trackUserVerified(customerId, "sms_otp");
         window.dispatchEvent(new CustomEvent("wallet-updated", { detail: res.data.wallet }));
         toast.success("Logged in successfully!");
         if (onSuccess) {
@@ -75,9 +119,19 @@ export default function LoginModal({ isOpen, onClose, onSuccess }: LoginModalPro
         }
         onClose();
       } else {
+        trackFormSubmit({
+          form_name: "sms_login_verify_otp",
+          is_success: false,
+          error_message: res.data.message || "Invalid OTP",
+        });
         toast.error(res.data.message || "Invalid OTP");
       }
     } catch (err: any) {
+      trackFormSubmit({
+        form_name: "sms_login_verify_otp",
+        is_success: false,
+        error_message: err?.response?.data?.message || "OTP verification failed",
+      });
       toast.error(err?.response?.data?.message || "OTP verification failed");
     } finally {
       setLoading(false);

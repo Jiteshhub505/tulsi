@@ -17,6 +17,13 @@ import {
 } from "lucide-react";
 import { format } from "date-fns";
 import { useLanguage } from "@/context/language-context";
+import {
+  trackFormStart,
+  trackFormSubmit,
+  trackFormError,
+  trackSearch,
+  trackDropdownSelect,
+} from "@/lib/gtm";
 
 interface Review {
   _id: string;
@@ -127,6 +134,11 @@ export default function ProductReviews({
       return res.data;
     },
     onSuccess: () => {
+      trackFormSubmit({
+        form_name: "product_review",
+        is_success: true,
+        rating: newRating,
+      });
       toast.success(t("Thank you! Your review has been submitted."));
       setIsWriteModalOpen(false);
       setAuthorName("");
@@ -136,13 +148,24 @@ export default function ProductReviews({
       queryClient.invalidateQueries({ queryKey: ["product-reviews", productId] });
     },
     onError: (err: any) => {
-      toast.error(err.response?.data?.message || t("Failed to submit review"));
+      const errMsg = err.response?.data?.message || t("Failed to submit review");
+      trackFormSubmit({
+        form_name: "product_review",
+        is_success: false,
+        error_message: errMsg,
+      });
+      toast.error(errMsg);
     },
   });
 
   const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!authorName.trim() || !newComment.trim()) {
+      trackFormError({
+        form_name: "product_review",
+        field_name: "author_name_or_comment",
+        error_message: "Please fill in your name and review.",
+      });
       toast.error(t("Please fill in your name and review."));
       return;
     }
@@ -238,7 +261,13 @@ export default function ProductReviews({
             {/* Write a Review Button */}
             <div className="pt-3">
               <button
-                onClick={() => setIsWriteModalOpen(true)}
+                onClick={() => {
+                  trackFormStart({
+                    form_name: "product_review",
+                    form_location: "product_page_reviews",
+                  });
+                  setIsWriteModalOpen(true);
+                }}
                 className="w-full inline-flex items-center justify-center gap-2 bg-emerald-700 hover:bg-emerald-800 text-white font-bold py-3 px-6 rounded-full text-xs sm:text-sm shadow-md transition-all duration-300 active:scale-95 cursor-pointer"
               >
                 <PenLine size={15} />
@@ -261,7 +290,14 @@ export default function ProductReviews({
               <div className="relative inline-block text-left">
                 <select
                   value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value as any)}
+                  onChange={(e) => {
+                    trackDropdownSelect({
+                      dropdown_name: "reviews_sort",
+                      selected_value: e.target.value,
+                      location: "reviews_section",
+                    });
+                    setSortBy(e.target.value as any);
+                  }}
                   className="appearance-none bg-stone-50 border border-stone-200 text-stone-800 text-xs sm:text-sm font-semibold rounded-xl pl-3.5 pr-8 py-2 focus:outline-hidden focus:border-emerald-600 cursor-pointer shadow-2xs"
                 >
                   <option value="recent">{t("Most Recent")}</option>

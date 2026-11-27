@@ -11,6 +11,11 @@ import axios from "axios";
 import { getFavorites } from "@/lib/favorites";
 import LoginModal from "./LoginModal";
 import { useLanguage } from "@/context/language-context";
+import {
+  trackNavigationClick,
+  trackButtonClick,
+  trackLanguageSwitch,
+} from "@/lib/gtm";
 
 // ── Mobile Drawer rendered via Portal so it escapes nav's stacking context ──
 function MobileDrawer({
@@ -141,7 +146,13 @@ function MobileDrawer({
                 <p className="text-[11px] font-extrabold text-emerald-700">🪙 {walletBalance || 0} Coins</p>
               </div>
               <button
-                onClick={onLogoutClick}
+                onClick={() => {
+                  trackButtonClick({
+                    button_name: "mobile_menu_logout",
+                    button_location: "mobile_drawer",
+                  });
+                  onLogoutClick();
+                }}
                 className="p-1.5 text-stone-500 hover:text-red-600 rounded-lg"
                 title="Logout"
               >
@@ -151,6 +162,10 @@ function MobileDrawer({
           ) : (
             <button
               onClick={() => {
+                trackButtonClick({
+                  button_name: "mobile_menu_login",
+                  button_location: "mobile_drawer",
+                });
                 onClose();
                 onLoginClick();
               }}
@@ -169,7 +184,15 @@ function MobileDrawer({
             <Link
               key={href}
               href={href}
-              onClick={onClose}
+              onClick={() => {
+                trackNavigationClick({
+                  menu_name: "mobile_drawer",
+                  item_name: label,
+                  link_url: href,
+                  location: "mobile_drawer",
+                });
+                onClose();
+              }}
               style={{
                 display: "flex",
                 alignItems: "center",
@@ -198,7 +221,11 @@ function MobileDrawer({
           {/* Language Switcher in Mobile Drawer */}
           <div style={{ marginTop: "16px", paddingTop: "16px", borderTop: "1px solid #e2e8f0" }}>
             <button
-              onClick={() => setLanguage(language === "en" ? "hi" : "en")}
+              onClick={() => {
+                const nextLang = language === "en" ? "hi" : "en";
+                trackLanguageSwitch(nextLang, language);
+                setLanguage(nextLang);
+              }}
               style={{
                 display: "flex",
                 alignItems: "center",
@@ -336,7 +363,13 @@ export const Header = () => {
 
           {/* Left: Hamburger (Mobile) */}
           <button
-            onClick={() => setMobileMenuOpen(true)}
+            onClick={() => {
+              trackButtonClick({
+                button_name: "open_mobile_menu",
+                button_location: "header",
+              });
+              setMobileMenuOpen(true);
+            }}
             className="lg:hidden text-slate-700 hover:text-emerald-800 p-1 cursor-pointer"
             aria-label="Open menu"
           >
@@ -345,20 +378,59 @@ export const Header = () => {
 
           {/* Left: Nav Links (Desktop) */}
           <div className="hidden lg:flex items-center gap-8 2xl:gap-12">
-            <Link href="/" className="text-slate-700 font-semibold hover:text-emerald-700 transition-colors text-[14px] 2xl:text-[16px]">
+            <Link
+              href="/"
+              onClick={() =>
+                trackNavigationClick({
+                  menu_name: "desktop_header",
+                  item_name: "Home",
+                  link_url: "/",
+                })
+              }
+              className="text-slate-700 font-semibold hover:text-emerald-700 transition-colors text-[14px] 2xl:text-[16px]"
+            >
               Home
             </Link>
-            <Link href="/shop" className="text-slate-600 font-semibold hover:text-emerald-700 transition-colors text-[14px] 2xl:text-[16px]">
+            <Link
+              href="/shop"
+              onClick={() =>
+                trackNavigationClick({
+                  menu_name: "desktop_header",
+                  item_name: "Shop",
+                  link_url: "/shop",
+                })
+              }
+              className="text-slate-600 font-semibold hover:text-emerald-700 transition-colors text-[14px] 2xl:text-[16px]"
+            >
               Shop
             </Link>
-            <Link href="/about-us" className="text-slate-600 font-semibold hover:text-emerald-700 transition-colors text-[14px] 2xl:text-[16px]">
+            <Link
+              href="/about-us"
+              onClick={() =>
+                trackNavigationClick({
+                  menu_name: "desktop_header",
+                  item_name: "About Us",
+                  link_url: "/about-us",
+                })
+              }
+              className="text-slate-600 font-semibold hover:text-emerald-700 transition-colors text-[14px] 2xl:text-[16px]"
+            >
               About Us
             </Link>
           </div>
 
           {/* Center: Logo */}
           <div className="absolute left-1/2 -translate-x-1/2 flex items-center select-none">
-            <Link href="/">
+            <Link
+              href="/"
+              onClick={() =>
+                trackNavigationClick({
+                  menu_name: "header_logo",
+                  item_name: "TulsiVeda Logo",
+                  link_url: "/",
+                })
+              }
+            >
               <img
                 src="/tulsiveda-logo.webp"
                 alt="Tulsiveda Logo"
@@ -371,7 +443,11 @@ export const Header = () => {
           <div className="flex items-center gap-3 md:gap-4">
             {/* Language Switcher Button (Desktop & Tablet) */}
             <button
-              onClick={() => setLanguage(language === "en" ? "hi" : "en")}
+              onClick={() => {
+                const nextLang = language === "en" ? "hi" : "en";
+                trackLanguageSwitch(nextLang, language);
+                setLanguage(nextLang);
+              }}
               className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-100/80 hover:bg-emerald-200/80 text-emerald-800 border border-emerald-200 transition-colors cursor-pointer"
               aria-label="Switch Language"
             >
@@ -384,6 +460,13 @@ export const Header = () => {
               <div className="flex items-center gap-1.5 bg-emerald-100/90 hover:bg-emerald-200/90 border border-emerald-300 rounded-full pl-3 pr-1.5 py-1 text-emerald-950 text-xs font-bold shadow-xs transition">
                 <Link
                   href="/profile"
+                  onClick={() =>
+                    trackNavigationClick({
+                      menu_name: "user_account",
+                      item_name: "Profile",
+                      link_url: "/profile",
+                    })
+                  }
                   className="flex items-center gap-2 hover:text-emerald-800 transition"
                   title="View Profile, Orders & Coins"
                 >
@@ -397,6 +480,10 @@ export const Header = () => {
                   onClick={(e) => {
                     e.preventDefault();
                     e.stopPropagation();
+                    trackButtonClick({
+                      button_name: "header_logout",
+                      button_location: "header",
+                    });
                     handleLogout();
                   }}
                   className="p-1 hover:bg-emerald-300/60 rounded-full text-stone-500 hover:text-red-700 transition cursor-pointer"
@@ -407,7 +494,13 @@ export const Header = () => {
               </div>
             ) : (
               <button
-                onClick={() => setLoginModalOpen(true)}
+                onClick={() => {
+                  trackButtonClick({
+                    button_name: "header_login",
+                    button_location: "header",
+                  });
+                  setLoginModalOpen(true);
+                }}
                 className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs shadow-xs transition cursor-pointer"
                 title="Login to TulsiVeda"
               >
@@ -420,6 +513,12 @@ export const Header = () => {
             <Sheet>
               <SheetTrigger asChild>
                 <button
+                  onClick={() =>
+                    trackButtonClick({
+                      button_name: "open_cart_drawer",
+                      button_location: "header",
+                    })
+                  }
                   className="text-slate-600 hover:text-emerald-700 transition-colors p-1 relative cursor-pointer"
                   aria-label="Shopping Cart"
                   suppressHydrationWarning

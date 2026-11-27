@@ -22,6 +22,11 @@ import {
   HeartHandshake
 } from "lucide-react";
 import { useLanguage } from "@/context/language-context";
+import {
+  trackButtonClick,
+  trackWhatsAppClick,
+  trackPhoneClick,
+} from "@/lib/gtm";
 
 // Sourcing regions data
 const sourcingRegions = [
@@ -162,7 +167,17 @@ export default function AboutUsPage() {
 
           {/* Action buttons */}
           <div className="flex flex-col sm:flex-row gap-3.5 2xl:gap-5 justify-center items-center pt-2">
-            <Link href="/shop" className="w-full sm:w-auto">
+            <Link
+              href="/shop"
+              onClick={() =>
+                trackButtonClick({
+                  button_name: "about_us_explore_products_hero",
+                  button_location: "about_us_hero",
+                  link_url: "/shop",
+                })
+              }
+              className="w-full sm:w-auto"
+            >
               <button className="w-full sm:w-auto bg-stone-900 hover:bg-black text-white font-bold px-8 2xl:px-12 py-3.5 2xl:py-4.5 rounded-xl 2xl:rounded-2xl transition-all shadow-sm flex items-center justify-center gap-2 cursor-pointer text-sm sm:text-base 2xl:text-xl">
                 <span>{language === "hi" ? "सभी उत्पाद देखें" : "Explore Formulations"}</span>
                 <ArrowRight size={16} className="2xl:w-6 2xl:h-6" />
@@ -172,6 +187,9 @@ export default function AboutUsPage() {
               href="https://wa.me/918178128367?text=Hello%20Tulsi%20Veda%2C%20I%20want%20to%20consult%20an%20Ayurvedic%20doctor" 
               target="_blank" 
               rel="noopener noreferrer"
+              onClick={() =>
+                trackWhatsAppClick("about_us_hero", "918178128367", "Ayurvedic Doctor Consultation")
+              }
               className="w-full sm:w-auto"
             >
               <button className="w-full sm:w-auto bg-white hover:bg-stone-50 border border-stone-300 text-stone-900 font-bold px-8 2xl:px-12 py-3.5 2xl:py-4.5 rounded-xl 2xl:rounded-2xl transition-all shadow-2xs flex items-center justify-center gap-2 cursor-pointer text-sm sm:text-base 2xl:text-xl">
@@ -411,6 +429,9 @@ export default function AboutUsPage() {
                   href={`https://wa.me/918178128367?text=Hello%20Tulsi%20Veda%2C%20I%20need%20help%20with%20${encodeURIComponent(selectedGoal.label)}`}
                   target="_blank"
                   rel="noopener noreferrer"
+                  onClick={() =>
+                    trackWhatsAppClick("about_us_goal_consultation", "918178128367", selectedGoal.label)
+                  }
                 >
                   <button className="bg-white hover:bg-stone-50 border border-stone-300 text-stone-800 font-bold px-6 2xl:px-8 py-2.5 2xl:py-3.5 rounded-xl text-xs sm:text-sm 2xl:text-base transition-all cursor-pointer">
                     {language === "hi" ? "डॉक्टर से बात करें" : "Consult Vaidya"}
@@ -516,7 +537,17 @@ export default function AboutUsPage() {
               : "Over 250,000+ happy customers trust Tulsi Veda for authentic, 100% natural healing."}
           </p>
           <div className="flex flex-col sm:flex-row gap-3.5 2xl:gap-5 justify-center items-center pt-2">
-            <Link href="/shop" className="w-full sm:w-auto">
+            <Link
+              href="/shop"
+              onClick={() =>
+                trackButtonClick({
+                  button_name: "about_us_bottom_explore_products",
+                  button_location: "about_us_bottom_cta",
+                  link_url: "/shop",
+                })
+              }
+              className="w-full sm:w-auto"
+            >
               <button className="w-full sm:w-auto bg-white text-stone-950 hover:bg-stone-100 font-bold px-8 2xl:px-10 py-3.5 2xl:py-4 rounded-xl transition-all shadow-sm cursor-pointer text-sm sm:text-base 2xl:text-lg">
                 {language === "hi" ? "सभी उत्पाद देखें" : "Explore Formulations"}
               </button>
@@ -525,6 +556,10 @@ export default function AboutUsPage() {
               href="https://wa.me/918178128367?text=Hello%20Tulsi%20Veda%20Team" 
               target="_blank" 
               rel="noopener noreferrer"
+              onClick={() => {
+                trackPhoneClick("about_us_bottom_cta", "+91 81781 28367");
+                trackWhatsAppClick("about_us_bottom_cta", "918178128367", "Hello Tulsi Veda Team");
+              }}
               className="w-full sm:w-auto"
             >
               <button className="w-full sm:w-auto bg-white/10 hover:bg-white/15 border border-white/20 text-white font-bold px-8 2xl:px-10 py-3.5 2xl:py-4 rounded-xl transition-all cursor-pointer text-sm sm:text-base 2xl:text-lg flex items-center justify-center gap-2">

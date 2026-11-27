@@ -6,6 +6,7 @@ import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { updateUserName } from "./action";
+import { trackFormSubmit, trackSignUp, trackFormError } from "@/lib/gtm";
 
 export default function Page() {
   const [uname, setUname] = useState("");
@@ -23,9 +24,19 @@ export default function Page() {
             const response = await updateUserName(session?.user?.email!, uname);
 
             if (response.success) {
+              trackFormSubmit({
+                form_name: "user_onboarding",
+                is_success: true,
+              });
+              trackSignUp("email");
               setErrorMsg("");
               router.replace("/");
             } else {
+              trackFormSubmit({
+                form_name: "user_onboarding",
+                is_success: false,
+                error_message: "Internal Server Error",
+              });
               setErrorMsg("Please retry: Internal Server Error");
             }
           }

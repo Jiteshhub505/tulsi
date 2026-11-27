@@ -10,6 +10,7 @@ import SkeletonCard from "../components/Skeleton";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import Link from "next/link";
+import { trackSupportTicket, trackFormSubmit } from "@/lib/gtm";
 
 type Ticket = {
   id: string;
@@ -36,6 +37,14 @@ export default function Page() {
       );
 
       if (data.success) {
+        trackFormSubmit({
+          form_name: "create_support_ticket",
+          is_success: true,
+        });
+        trackSupportTicket({
+          action: "create_ticket",
+          ticket_id: data.ticketId,
+        });
         router.replace(`/profile/support/submitticket/${data.ticketId}`);
       }
     } finally {

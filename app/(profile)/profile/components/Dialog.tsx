@@ -20,6 +20,7 @@ import { useRouter } from "next/navigation";
 import { Loader } from "lucide-react";
 import * as z from "zod";
 import { Address } from "../addresses/page";
+import { trackFormSubmit, trackFormError, trackFormStart } from "@/lib/gtm";
 
 const states = [
   "Andaman and Nicobar Islands",
@@ -95,6 +96,13 @@ export function DialogDemo({ id, setAddress, address }: Props) {
     const parsed = addressSchema.safeParse(data);
     if (!parsed.success) {
       const fieldErrors = parsed.error.flatten().fieldErrors;
+      const firstField = Object.keys(fieldErrors)[0] || "general";
+      const firstError = fieldErrors[firstField as keyof typeof fieldErrors]?.[0] || "Validation failed";
+      trackFormError({
+        form_name: "add_address_form",
+        field_name: firstField,
+        error_message: firstError,
+      });
       setErrors(
         Object.fromEntries(
           Object.entries(fieldErrors).map(([k, v]) => [k, v?.[0]])
@@ -115,6 +123,10 @@ export function DialogDemo({ id, setAddress, address }: Props) {
         nearby: data.nearby,
       });
       if (response.data.success) {
+        trackFormSubmit({
+          form_name: "add_address_form",
+          is_success: true,
+        });
         setAddress([
           ...address,
           {

@@ -3,6 +3,7 @@
 import { Logo } from "@/components/landing/logo";
 import Link from "next/link";
 import { useLanguage } from "@/context/language-context";
+import { trackNavigationClick, trackExternalLink } from "@/lib/gtm";
 
 export default function Footer() {
   const { t } = useLanguage();
@@ -13,7 +14,19 @@ export default function Footer() {
 
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
           {/* Logo */}
-          <Link href="/" aria-label="go home" className="block size-fit">
+          <Link
+            href="/"
+            onClick={() =>
+              trackNavigationClick({
+                menu_name: "footer_logo",
+                item_name: "TulsiVeda Logo",
+                link_url: "/",
+                location: "footer",
+              })
+            }
+            aria-label="go home"
+            className="block size-fit"
+          >
             <Logo imgClassName="h-10" />
           </Link>
 
@@ -25,6 +38,13 @@ export default function Footer() {
               target="_blank"
               rel="noopener noreferrer"
               aria-label="Instagram"
+              onClick={() =>
+                trackExternalLink({
+                  url: "https://www.instagram.com/tulsiveda2/",
+                  link_text: "Instagram",
+                  location: "footer",
+                })
+              }
               className="text-muted-foreground hover:text-primary transition-colors"
             >
               <svg className="size-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
@@ -43,6 +63,13 @@ export default function Footer() {
               href="https://navigateskill.com"
               target="_blank"
               rel="noopener noreferrer"
+              onClick={() =>
+                trackExternalLink({
+                  url: "https://navigateskill.com",
+                  link_text: "Navigate Skill",
+                  location: "footer_credit",
+                })
+              }
               className="hover:text-primary underline underline-offset-4"
             >
               Navigate Skill

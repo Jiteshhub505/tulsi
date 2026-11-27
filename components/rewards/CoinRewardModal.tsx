@@ -4,7 +4,7 @@ import React, { useState, useEffect } from "react";
 import { Coins, Sparkles, X, ShieldCheck, CheckCircle2, Loader2, Gift, ArrowRight } from "lucide-react";
 import axios from "axios";
 import toast from "react-hot-toast";
-import { trackUserVerified } from "@/lib/gtm";
+import { trackUserVerified, trackFormSubmit, trackFormError } from "@/lib/gtm";
 
 interface CoinRewardModalProps {
   isOpen: boolean;
@@ -51,6 +51,11 @@ export default function CoinRewardModal({
   const handleSendOtp = async () => {
     const cleanPhone = phone.replace(/\D/g, "").slice(-10);
     if (cleanPhone.length !== 10) {
+      trackFormError({
+        form_name: "coin_reward_otp",
+        field_name: "phone",
+        error_message: "Please enter a valid 10-digit mobile number",
+      });
       toast.error("Please enter a valid 10-digit mobile number");
       return;
     }
@@ -59,13 +64,27 @@ export default function CoinRewardModal({
     try {
       const res = await axios.post("/api/rewards/send-otp", { phone: cleanPhone });
       if (res.data.success) {
+        trackFormSubmit({
+          form_name: "coin_reward_send_otp",
+          is_success: true,
+        });
         setSessionId(res.data.sessionId || "");
         setStep("otp");
         toast.success(res.data.message || "OTP sent to your phone via SMS!");
       } else {
+        trackFormSubmit({
+          form_name: "coin_reward_send_otp",
+          is_success: false,
+          error_message: res.data.message || "Failed to send OTP",
+        });
         toast.error(res.data.message || "Failed to send OTP");
       }
     } catch (err: any) {
+      trackFormSubmit({
+        form_name: "coin_reward_send_otp",
+        is_success: false,
+        error_message: err?.response?.data?.message || "Failed to send SMS OTP",
+      });
       toast.error(err?.response?.data?.message || "Failed to send SMS OTP");
     } finally {
       setLoading(false);
@@ -74,6 +93,11 @@ export default function CoinRewardModal({
 
   const handleVerifyOtp = async () => {
     if (!otp || otp.trim().length < 4) {
+      trackFormError({
+        form_name: "coin_reward_otp",
+        field_name: "otp",
+        error_message: "Please enter the 4-6 digit OTP",
+      });
       toast.error("Please enter the 4-6 digit OTP");
       return;
     }
@@ -91,16 +115,30 @@ export default function CoinRewardModal({
         setWallet(res.data.wallet);
         setStep("success");
         const customerId = res.data.wallet?.userId || res.data.wallet?.id || cleanPhone;
-        trackUserVerified(customerId);
+        trackFormSubmit({
+          form_name: "coin_reward_verify_otp",
+          is_success: true,
+        });
+        trackUserVerified(customerId, "sms_otp");
         toast.success(res.data.message || "🎉 Phone verified!");
         if (onVerified) {
           onVerified(res.data.wallet);
         }
         window.dispatchEvent(new CustomEvent("wallet-updated", { detail: res.data.wallet }));
       } else {
+        trackFormSubmit({
+          form_name: "coin_reward_verify_otp",
+          is_success: false,
+          error_message: res.data.message || "Invalid OTP",
+        });
         toast.error(res.data.message || "Invalid OTP");
       }
     } catch (err: any) {
+      trackFormSubmit({
+        form_name: "coin_reward_verify_otp",
+        is_success: false,
+        error_message: err?.response?.data?.message || "OTP verification failed",
+      });
       toast.error(err?.response?.data?.message || "OTP verification failed");
     } finally {
       setLoading(false);

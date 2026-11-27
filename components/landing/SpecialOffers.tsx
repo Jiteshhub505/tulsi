@@ -3,6 +3,7 @@
 import React from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { trackButtonClick } from "@/lib/gtm";
 
 export default function SpecialOffers() {
   const offers = [
@@ -84,7 +85,17 @@ export default function SpecialOffers() {
                   </p>
                 </div>
 
-                <Link href={item.link}>
+                <Link
+                  href={item.link}
+                  onClick={() =>
+                    trackButtonClick({
+                      button_name: `special_offer_${item.title.toLowerCase().replace(/\s+/g, "_")}`,
+                      button_location: "special_offers",
+                      link_url: item.link,
+                      click_text: "SHOP NOW",
+                    })
+                  }
+                >
                   <button className="bg-white/95 hover:bg-white text-slate-900 text-[10px] sm:text-xs font-bold tracking-widest uppercase py-2 px-5 sm:py-2.5 sm:px-6 rounded-full transition-all duration-300 transform active:scale-95 shadow-md hover:shadow-lg cursor-pointer">
                     SHOP NOW
                   </button>

@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { useLanguage } from "@/context/language-context";
+import { trackNavigationClick, trackButtonClick } from "@/lib/gtm";
 
 export default function Categories() {
   const { t } = useLanguage();
@@ -47,6 +48,14 @@ export default function Categories() {
             </p>
             <Link 
               href="/shop" 
+              onClick={() =>
+                trackButtonClick({
+                  button_name: "view_all_categories",
+                  button_location: "categories_section",
+                  link_url: "/shop",
+                  click_text: "View All Products",
+                })
+              }
               className="inline-flex items-center text-slate-900 font-bold text-sm md:text-base hover:text-emerald-800 transition-colors group cursor-pointer"
             >
               <span>{t("View All Products")}</span>
@@ -57,7 +66,19 @@ export default function Categories() {
           {/* Right Column: Grid of Category Cards */}
           <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 gap-3 sm:gap-6 w-full">
             {categories.map((item, idx) => (
-              <Link key={idx} href={item.link} className="group flex flex-col cursor-pointer">
+              <Link
+                key={idx}
+                href={item.link}
+                onClick={() =>
+                  trackNavigationClick({
+                    menu_name: "category_grid",
+                    item_name: item.nameKey,
+                    link_url: item.link,
+                    location: "categories_section",
+                  })
+                }
+                className="group flex flex-col cursor-pointer"
+              >
                 <div className="relative aspect-[3/4] w-full overflow-hidden rounded-2xl bg-slate-50 border border-slate-100/50 shadow-sm transition-all duration-500 group-hover:shadow-md group-hover:translate-y-[-2px]">
                   <Image
                     src={item.image}

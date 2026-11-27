@@ -8,6 +8,7 @@ import { useSession } from "next-auth/react";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
+import { trackSupportTicket } from "@/lib/gtm";
 type Chat = {
   id: string;
   content: string;
@@ -38,6 +39,10 @@ export default function Page() {
   }, [status, ticketId]);
 
   const sendMail = async (content: any) => {
+    trackSupportTicket({
+      action: "send_message",
+      ticket_id: ticketId,
+    });
     setChats((prev) => [
       ...prev,
       {

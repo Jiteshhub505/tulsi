@@ -7,6 +7,7 @@ import { signIn } from "next-auth/react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { trackFormSubmit, trackLogin } from "@/lib/gtm";
 
 export default function Display() {
   const [email, setEmail] = useState("");
@@ -21,6 +22,11 @@ export default function Display() {
         onSubmit={async (e) => {
           setLoading(true);
           e.preventDefault();
+          trackFormSubmit({
+            form_name: "email_login",
+            is_success: true,
+          });
+          trackLogin("email");
           await signIn("email", {
             email,
             callbackUrl: "/auth/getstarted/details",

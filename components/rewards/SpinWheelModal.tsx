@@ -5,7 +5,12 @@ import Image from "next/image";
 import { X, Sparkles, ShieldCheck, CheckCircle2, Loader2, Coins, ArrowRight, Lock, User, LogOut } from "lucide-react";
 import axios from "axios";
 import toast from "react-hot-toast";
-import { trackUserVerified } from "@/lib/gtm";
+import {
+  trackUserVerified,
+  trackSpinWheel,
+  trackFormSubmit,
+  trackFormError,
+} from "@/lib/gtm";
 
 interface SpinWheelModalProps {
   isOpen: boolean;
@@ -78,6 +83,11 @@ export default function SpinWheelModal({
   const handleSendOtp = async () => {
     const cleanPhone = phone.replace(/\D/g, "").slice(-10);
     if (cleanPhone.length !== 10) {
+      trackFormError({
+        form_name: "spin_wheel_otp",
+        field_name: "phone",
+        error_message: "Please enter a valid 10-digit mobile number",
+      });
       toast.error("Please enter a valid 10-digit mobile number");
       return;
     }
@@ -86,13 +96,27 @@ export default function SpinWheelModal({
     try {
       const res = await axios.post("/api/rewards/send-otp", { phone: cleanPhone });
       if (res.data.success) {
+        trackFormSubmit({
+          form_name: "spin_wheel_send_otp",
+          is_success: true,
+        });
         setSessionId(res.data.sessionId || "");
         setStep("otp");
         toast.success(res.data.message || "OTP sent to your mobile via SMS!");
       } else {
+        trackFormSubmit({
+          form_name: "spin_wheel_send_otp",
+          is_success: false,
+          error_message: res.data.message || "Failed to send SMS OTP",
+        });
         toast.error(res.data.message || "Failed to send SMS OTP");
       }
     } catch (err: any) {
+      trackFormSubmit({
+        form_name: "spin_wheel_send_otp",
+        is_success: false,
+        error_message: err?.response?.data?.message || "Failed to send SMS OTP",
+      });
       toast.error(err?.response?.data?.message || "Failed to send SMS OTP");
     } finally {
       setLoading(false);
@@ -102,6 +126,11 @@ export default function SpinWheelModal({
   // Step 2: Verify OTP via 2factor.in & Persist Login
   const handleVerifyOtp = async () => {
     if (!otp || otp.trim().length < 4) {
+      trackFormError({
+        form_name: "spin_wheel_otp",
+        field_name: "otp",
+        error_message: "Please enter the OTP sent to your phone",
+      });
       toast.error("Please enter the OTP sent to your phone");
       return;
     }
@@ -121,10 +150,15 @@ export default function SpinWheelModal({
         localStorage.setItem("tulsi_user_phone", cleanPhone);
         localStorage.setItem("tulsi_wallet", JSON.stringify(res.data.wallet));
         const customerId = res.data.wallet?.userId || res.data.wallet?.id || cleanPhone;
-        trackUserVerified(customerId);
+        trackFormSubmit({
+          form_name: "spin_wheel_verify_otp",
+          is_success: true,
+        });
+        trackUserVerified(customerId, "sms_otp");
         window.dispatchEvent(new CustomEvent("wallet-updated", { detail: res.data.wallet }));
 
         if (res.data.hasSpunWheel) {
+          trackSpinWheel({ action: "already_spun" });
           setStep("already_spun");
           toast("You have already used your 1-time spin!", { icon: "ℹ️" });
         } else {
@@ -133,9 +167,19 @@ export default function SpinWheelModal({
           toast.success("Mobile verified! Spin wheel unlocked 🎁");
         }
       } else {
+        trackFormSubmit({
+          form_name: "spin_wheel_verify_otp",
+          is_success: false,
+          error_message: res.data.message || "Invalid OTP",
+        });
         toast.error(res.data.message || "Invalid OTP");
       }
     } catch (err: any) {
+      trackFormSubmit({
+        form_name: "spin_wheel_verify_otp",
+        is_success: false,
+        error_message: err?.response?.data?.message || "OTP verification failed",
+      });
       toast.error(err?.response?.data?.message || "OTP verification failed");
     } finally {
       setLoading(false);
@@ -146,6 +190,7 @@ export default function SpinWheelModal({
   const handleSpin = () => {
     if (spinning) return;
     setSpinning(true);
+    trackSpinWheel({ action: "spin" });
 
     // Probability: 55% for ₹5, 40% for ₹10, 5% for ₹25 (₹50 & ₹100 never land)
     const rand = Math.random() * 100;
@@ -190,6 +235,11 @@ export default function SpinWheelModal({
           localStorage.setItem("tulsi_wallet", JSON.stringify(claimRes.data.wallet));
           localStorage.setItem("tulsi_has_spun", "true");
           setStep("claimed");
+          trackSpinWheel({
+            action: "claimed",
+            prize_amount: prizeValue,
+            reward_type: "tulsi_coins",
+          });
           toast.success(`🎉 ₹${prizeValue} Tulsi Coins added to your wallet!`);
           if (onSuccess) {
             onSuccess(claimRes.data.wallet);

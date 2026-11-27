@@ -8,6 +8,7 @@ import { Separator } from "@/components/ui/separator";
 import { format } from "date-fns";
 import { Truck, MapPin, Clock, ExternalLink, X, RefreshCw, CheckCircle2 } from "lucide-react";
 import axios from "axios";
+import { trackButtonClick, trackExternalLink } from "@/lib/gtm";
 
 type ShiprocketData = {
   orderId?: number;
@@ -140,6 +141,11 @@ export default function OrdersList() {
   };
 
   const handleTrackPackage = async (order: GroupedOrder) => {
+    trackButtonClick({
+      button_name: "view_live_tracking",
+      button_location: "order_history",
+      order_id: order.orderId,
+    });
     setSelectedOrder(order);
     setTrackingModalOpen(true);
     setTrackingLoading(true);
@@ -422,6 +428,13 @@ export default function OrdersList() {
                   href={`https://shiprocket.co//tracking/${selectedOrder.shiprocket.awbCode}`}
                   target="_blank"
                   rel="noreferrer"
+                  onClick={() =>
+                    trackExternalLink({
+                      url: `https://shiprocket.co//tracking/${selectedOrder.shiprocket?.awbCode || ""}`,
+                      link_text: "Full Courier Tracking",
+                      location: "order_tracking_modal",
+                    })
+                  }
                   className="text-xs font-semibold text-emerald-700 hover:text-emerald-900 flex items-center gap-1"
                 >
                   Full Courier Tracking <ExternalLink className="w-3.5 h-3.5" />

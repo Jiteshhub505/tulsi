@@ -8,6 +8,7 @@ import axios from "axios";
 import { getFavorites, toggleFavorite } from "@/lib/favorites";
 import { getOptimizedImageUrl } from "@/lib/image-utils";
 import toast from "react-hot-toast";
+import { trackSelectItem, trackButtonClick } from "@/lib/gtm";
 
 type Product = {
   id: string;
@@ -98,6 +99,9 @@ export default function FavoritesPage() {
                 <div key={product.id} className="relative">
                   <Link
                     href={`/shop/${product.id}`}
+                    onClick={() =>
+                      trackSelectItem(product, undefined, "Favorites List")
+                    }
                     className="group flex flex-col bg-white rounded-2xl border border-stone-100 overflow-hidden shadow-xs hover:shadow-lg transition-all duration-300 hover:-translate-y-1 h-full"
                   >
                     {/* Image Container */}
@@ -152,6 +156,11 @@ export default function FavoritesPage() {
                     onClick={(e) => {
                       e.preventDefault();
                       e.stopPropagation();
+                      trackButtonClick({
+                        button_name: "remove_favorite",
+                        button_location: "favorites_page",
+                        product_id: product.id,
+                      });
                       toggleFavorite(product.id);
                       toast.success("Removed from favorites");
                     }}

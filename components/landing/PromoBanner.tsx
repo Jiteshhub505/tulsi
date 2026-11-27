@@ -3,6 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { useLanguage } from "@/context/language-context";
+import { trackButtonClick } from "@/lib/gtm";
 
 export default function PromoBanner() {
   const { language, t } = useLanguage();
@@ -42,7 +43,17 @@ export default function PromoBanner() {
         
         {/* Responsive CTA Button */}
         <div>
-          <Link href="/shop">
+          <Link
+            href="/shop"
+            onClick={() =>
+              trackButtonClick({
+                button_name: "promo_banner_explore_products",
+                button_location: "promo_banner",
+                link_url: "/shop",
+                click_text: "Explore Products",
+              })
+            }
+          >
             <button className="inline-flex items-center gap-1.5 sm:gap-2 bg-[#0c392b] hover:bg-[#06241b] text-white font-bold text-[10px] xs:text-xs sm:text-sm md:text-base tracking-wider px-4 py-1.5 xs:px-5 xs:py-2 sm:px-7 sm:py-2.5 md:px-9 md:py-3.5 rounded-full uppercase transition-all duration-300 transform hover:-translate-y-0.5 active:scale-95 shadow-md hover:shadow-xl cursor-pointer">
               <span>{t("Explore Products")}</span>
               <span>→</span>

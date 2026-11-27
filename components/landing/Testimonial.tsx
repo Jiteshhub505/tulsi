@@ -5,6 +5,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/context/language-context";
+import { trackButtonClick } from "@/lib/gtm";
 
 
 type Testimonial = {
@@ -320,7 +321,16 @@ export default function Testimonial() {
 
           {!showAll && (
             <div className="mt-10 flex justify-center">
-              <Button onClick={() => setShowAll(true)} variant="outline">
+              <Button
+                onClick={() => {
+                  trackButtonClick({
+                    button_name: "view_more_testimonials",
+                    button_location: "testimonials_section",
+                  });
+                  setShowAll(true);
+                }}
+                variant="outline"
+              >
                 {t("View More")} ({testimonialsWithIndianPhotos.length} {t("Customer Reviews")})
               </Button>
             </div>

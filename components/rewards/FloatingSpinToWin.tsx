@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import { Sparkles, Gift } from "lucide-react";
 import SpinWheelModal from "./SpinWheelModal";
 import axios from "axios";
+import { trackSpinWheel } from "@/lib/gtm";
 
 export default function FloatingSpinToWin() {
   const [modalOpen, setModalOpen] = useState(false);
@@ -65,7 +66,10 @@ export default function FloatingSpinToWin() {
         >
           <button
             type="button"
-            onClick={() => setModalOpen(true)}
+            onClick={() => {
+              trackSpinWheel({ action: "open" });
+              setModalOpen(true);
+            }}
             className="group relative flex flex-col items-center justify-center size-20 sm:size-22 rounded-full bg-gradient-to-tr from-emerald-900 via-emerald-800 to-emerald-700 hover:from-emerald-800 hover:to-emerald-600 text-white shadow-[0_10px_30px_rgba(6,95,70,0.45)] border-3 border-amber-400/90 transition-all duration-300 hover:scale-110 active:scale-95 cursor-pointer select-none"
           >
             {/* Subtle Rotating Pulse Glow */}

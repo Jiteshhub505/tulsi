@@ -13,7 +13,18 @@ import { useRouter, useSearchParams } from "next/navigation";
 import PlaceOrderButton from "@/components/payment/PlaceOrderButton";
 import LoginModal from "@/components/landing/LoginModal";
 import toast from "react-hot-toast";
-import { trackPurchase, trackViewCart, trackBeginCheckout, trackUserVerified } from "@/lib/gtm";
+import {
+  trackPurchase,
+  trackViewCart,
+  trackBeginCheckout,
+  trackUserVerified,
+  trackCouponApply,
+  trackFormError,
+  trackAddShippingInfo,
+  trackAddPaymentInfo,
+  trackRemoveFromCart,
+  trackButtonClick,
+} from "@/lib/gtm";
 
 type PropType = {
   loading: boolean;
@@ -242,14 +253,17 @@ export const CartItems = ({ loading, products, setProducts }: PropType) => {
       if (res.data.success) {
         setAppliedCoupon(res.data.code);
         setAppliedCouponData(res.data);
+        trackCouponApply(res.data.code, true, res.data.discountAmount);
         toast.success(res.data.message || `Coupon ${res.data.code} applied!`);
       } else {
+        trackCouponApply(code, false);
         setCouponError(res.data.message || "Invalid coupon code");
         setAppliedCoupon(null);
         setAppliedCouponData(null);
       }
     } catch (err: any) {
       const msg = err.response?.data?.message || "Invalid coupon code";
+      trackCouponApply(code, false);
       setCouponError(msg);
       setAppliedCoupon(null);
       setAppliedCouponData(null);
@@ -372,30 +386,64 @@ export const CartItems = ({ loading, products, setProducts }: PropType) => {
     const { fullName, email, phone, street, city, state, pinCode } = shippingDetails;
     
     if (!fullName || !fullName.trim()) {
+      trackFormError({
+        form_name: "checkout_shipping_form",
+        field_name: "fullName",
+        error_message: "Please enter your Full Name",
+      });
       toast.error("Please enter your Full Name in shipping details");
       return;
     }
     const cleanPhone = phone ? phone.replace(/\D/g, "").slice(-10) : "";
     if (cleanPhone.length !== 10) {
+      trackFormError({
+        form_name: "checkout_shipping_form",
+        field_name: "phone",
+        error_message: "Please enter a valid 10-digit Phone Number",
+      });
       toast.error("Please enter a valid 10-digit Phone Number");
       return;
     }
     if (!street || !street.trim()) {
+      trackFormError({
+        form_name: "checkout_shipping_form",
+        field_name: "street",
+        error_message: "Please enter your Street Address",
+      });
       toast.error("Please enter your Street Address");
       return;
     }
     if (!city || !city.trim()) {
+      trackFormError({
+        form_name: "checkout_shipping_form",
+        field_name: "city",
+        error_message: "Please enter your City",
+      });
       toast.error("Please enter your City");
       return;
     }
     if (!state || !state.trim()) {
+      trackFormError({
+        form_name: "checkout_shipping_form",
+        field_name: "state",
+        error_message: "Please select your State",
+      });
       toast.error("Please select your State");
       return;
     }
     if (!pinCode || pinCode.trim().length !== 6) {
+      trackFormError({
+        form_name: "checkout_shipping_form",
+        field_name: "pinCode",
+        error_message: "Please enter a valid 6-digit Pincode",
+      });
       toast.error("Please enter a valid 6-digit Pincode");
       return;
     }
+
+    // Track shipping and payment info steps
+    trackAddShippingInfo("Standard Delivery", products, total);
+    trackAddPaymentInfo(paymentMethod, products, total);
 
     if (paymentMethod === "cod") {
       setShowCodConfirmModal(true);

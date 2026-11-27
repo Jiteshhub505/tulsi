@@ -10,7 +10,7 @@ import axios from "axios";
 import { useState } from "react";
 import { UserProfileProps } from "../page";
 import { LoaderCircle } from "lucide-react";
-import { trackUserVerified } from "@/lib/gtm";
+import { trackUserVerified, trackFormSubmit, trackFormError } from "@/lib/gtm";
 
 type Props = {
   id: string;
@@ -33,10 +33,16 @@ export function PopoverDemo({ id, setUser, user }: Props) {
 
       if (response.data.success) {
         setUser((prev) => (prev ? { ...prev, phone } : prev));
+        trackFormSubmit({ form_name: "save_phone", is_success: true });
         trackUserVerified(id || phone);
         setLoading(false);
       }
     } else {
+      trackFormError({
+        form_name: "save_phone",
+        field_name: "phone",
+        error_message: "Phone number must be valid (10 digits)",
+      });
       setError("Phone number must be valid (10 digits)");
       setLoading(false);
       return;

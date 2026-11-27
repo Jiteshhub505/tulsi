@@ -6,6 +6,7 @@ import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
 import { ChevronLeft, ChevronRight, ArrowRight } from "lucide-react";
 import { useLanguage } from "@/context/language-context";
+import { trackButtonClick } from "@/lib/gtm";
 
 const slides = [
   {
@@ -160,13 +161,33 @@ export default function Hero() {
 
           {/* Interactive Button Overlay */}
           <div className="absolute left-1/2 -translate-x-1/2 md:left-[8%] md:translate-x-0 top-[50%] xs:top-[52%] sm:top-[56%] md:top-[63%] bottom-auto flex flex-row items-center gap-3 sm:gap-4 md:gap-6 z-10 w-max pointer-events-auto">
-            <Link href="/shop">
+            <Link
+              href="/shop"
+              onClick={() =>
+                trackButtonClick({
+                  button_name: "hero_shop_now",
+                  button_location: "hero_banner",
+                  link_url: "/shop",
+                  click_text: "Shop Now",
+                })
+              }
+            >
               <button className="group relative inline-flex items-center justify-center bg-[#7db73c] hover:bg-[#72a635] text-white font-semibold rounded-full shadow-[0_4px_12px_rgba(125,183,60,0.25)] hover:shadow-[0_6px_18px_rgba(125,183,60,0.35)] transition-all duration-300 transform active:scale-95 cursor-pointer text-xs xs:text-sm sm:text-sm md:text-base lg:text-lg py-2.5 xs:py-3 sm:py-2.5 md:py-3 lg:py-3.5 px-5 xs:px-7 sm:px-6 md:px-8 lg:px-10">
                 <span>{t("Shop Now")}</span>
                 <ArrowRight className="ml-1 sm:ml-2 group-hover:translate-x-1 transition-transform w-3.5 h-3.5 sm:w-4 sm:h-4 md:w-5 md:h-5" />
               </button>
             </Link>
-            <Link href="/shop">
+            <Link
+              href="/shop"
+              onClick={() =>
+                trackButtonClick({
+                  button_name: "hero_view_all_products",
+                  button_location: "hero_banner",
+                  link_url: "/shop",
+                  click_text: "View All Products",
+                })
+              }
+            >
               <button className="group inline-flex items-center justify-center border border-emerald-950/20 hover:border-emerald-950/40 text-emerald-950 font-semibold rounded-full hover:bg-emerald-900/5 transition-all duration-300 active:scale-95 cursor-pointer text-xs xs:text-sm sm:text-sm md:text-base lg:text-lg py-2.5 xs:py-3 sm:py-2.5 md:py-3 lg:py-3.5 px-5 xs:px-7 sm:px-6 md:px-8 lg:px-10">
                 <span>{t("View All Products")}</span>
               </button>
@@ -178,14 +199,26 @@ export default function Hero() {
       {/* Manual Slide Navigation Arrows */}
       <div className="absolute inset-0 flex items-center justify-between px-3 md:px-6 pointer-events-none z-20">
         <button
-          onClick={prevSlide}
+          onClick={() => {
+            trackButtonClick({
+              button_name: "hero_prev_slide",
+              button_location: "hero_slider",
+            });
+            prevSlide();
+          }}
           className="pointer-events-auto rounded-full border border-black/10 bg-white/40 hover:bg-white/70 p-1 xs:p-2 sm:p-2.5 md:p-3 text-emerald-900 hover:text-emerald-950 backdrop-blur-xs transition-all duration-300 active:scale-90 shadow-xs cursor-pointer"
           aria-label="Previous Slide"
         >
           <ChevronLeft className="w-3.5 h-3.5 xs:w-4 xs:h-4 sm:w-6 sm:h-6 md:w-8 md:h-8" />
         </button>
         <button
-          onClick={nextSlide}
+          onClick={() => {
+            trackButtonClick({
+              button_name: "hero_next_slide",
+              button_location: "hero_slider",
+            });
+            nextSlide();
+          }}
           className="pointer-events-auto rounded-full border border-black/10 bg-white/40 hover:bg-white/70 p-1 xs:p-2 sm:p-2.5 md:p-3 text-emerald-900 hover:text-emerald-950 backdrop-blur-xs transition-all duration-300 active:scale-90 shadow-xs cursor-pointer"
           aria-label="Next Slide"
         >
@@ -198,7 +231,13 @@ export default function Hero() {
         {slides.map((_, index) => (
           <button
             key={index}
-            onClick={() => goToSlide(index)}
+            onClick={() => {
+              trackButtonClick({
+                button_name: `hero_slide_bullet_${index + 1}`,
+                button_location: "hero_slider",
+              });
+              goToSlide(index);
+            }}
             className={`transition-all duration-300 rounded-full cursor-pointer ${index === current
                 ? "bg-emerald-700 w-5 sm:w-8 h-1 sm:h-1.5"
                 : "bg-emerald-900/30 w-1 sm:w-1.5 h-1 sm:h-1.5 hover:bg-emerald-900/50"

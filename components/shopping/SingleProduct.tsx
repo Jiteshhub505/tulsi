@@ -47,7 +47,15 @@ import { isFavorite, toggleFavorite } from "@/lib/favorites";
 import { useLanguage } from "@/context/language-context";
 import SingleProductSkeleton from "./SingleProductSkeleton";
 import ProductReviews from "./ProductReviews";
-import { trackViewItem, trackAddToCart, trackBeginCheckout } from "@/lib/gtm";
+import {
+  trackViewItem,
+  trackAddToCart,
+  trackBeginCheckout,
+  trackButtonClick,
+  trackSelectItem,
+  trackFormSubmit,
+  trackFormError,
+} from "@/lib/gtm";
 
 // ---------------- TYPES ----------------
 export type Product = {
@@ -866,9 +874,19 @@ export default function SingleProduct({
 
   const handleCheckPincode = () => {
     if (!pincode || pincode.trim().length < 6) {
+      trackFormError({
+        form_name: "pincode_check",
+        field_name: "pincode",
+        error_message: "Please enter a valid 6-digit pincode",
+      });
       setPincodeMsg("Please enter a valid 6-digit pincode");
       return;
     }
+    trackFormSubmit({
+      form_name: "pincode_check",
+      is_success: true,
+      pincode: pincode.trim(),
+    });
     const futureDate = new Date();
     futureDate.setDate(futureDate.getDate() + 3);
     const dateStr = futureDate.toLocaleDateString("en-IN", {
@@ -1214,7 +1232,13 @@ export default function SingleProduct({
                 {packOptions.map((pack, idx) => (
                   <button
                     key={idx}
-                    onClick={() => setSelectedPack(idx)}
+                    onClick={() => {
+                      trackButtonClick({
+                        button_name: `pack_select_${pack.name.toLowerCase().replace(/\s+/g, "_")}`,
+                        button_location: "pack_selection",
+                      });
+                      setSelectedPack(idx);
+                    }}
                     className={`relative w-full flex flex-col justify-between p-3.5 rounded-2xl border-2 transition-all cursor-pointer text-left ${
                       selectedPack === idx
                         ? "border-emerald-700 bg-emerald-50/60 shadow-xs ring-1 ring-emerald-700/20"
@@ -1757,7 +1781,13 @@ export default function SingleProduct({
                     key={rId}
                     className="group bg-white rounded-2xl border border-stone-200/90 overflow-hidden shadow-xs hover:shadow-xl transition-all duration-300 flex flex-col hover:-translate-y-1"
                   >
-                    <Link href={`/shop/${rId}`} className="relative aspect-square w-full bg-stone-50 overflow-hidden block">
+                    <Link
+                      href={`/shop/${rId}`}
+                      onClick={() =>
+                        trackSelectItem(relProd, idx + 1, "Similar Ayurvedic Products")
+                      }
+                      className="relative aspect-square w-full bg-stone-50 overflow-hidden block"
+                    >
                       <Image
                         src={rImage}
                         alt={translateText(relProd.name, relProd.nameHi)}

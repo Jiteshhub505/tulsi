@@ -4,6 +4,7 @@ import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
+import { trackButtonClick } from "@/lib/gtm";
 
 const slides = [
   {
@@ -120,7 +121,17 @@ export default function HeroSlider() {
               animate={{ y: 0, opacity: 1 }}
               transition={{ delay: 0.6, duration: 0.5 }}
             >
-              <Link href={slides[current].link}>
+              <Link
+                href={slides[current].link}
+                onClick={() =>
+                  trackButtonClick({
+                    button_name: "hero_slider_cta",
+                    button_location: "hero_slider",
+                    link_url: slides[current].link,
+                    click_text: slides[current].cta,
+                  })
+                }
+              >
                 <motion.div
                   whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.95 }}
@@ -137,14 +148,26 @@ export default function HeroSlider() {
       {/* Navigation Controls */}
       <div className="absolute inset-0 flex items-center justify-between px-4 pointer-events-none">
         <button
-          onClick={prevSlide}
+          onClick={() => {
+            trackButtonClick({
+              button_name: "hero_slider_prev",
+              button_location: "hero_slider",
+            });
+            prevSlide();
+          }}
           className="pointer-events-auto rounded-full border border-white/30 bg-black/20 p-3 text-white backdrop-blur-md transition-all hover:bg-black/40 active:scale-90"
           aria-label="Previous Slide"
         >
           <ChevronLeft size={32} />
         </button>
         <button
-          onClick={nextSlide}
+          onClick={() => {
+            trackButtonClick({
+              button_name: "hero_slider_next",
+              button_location: "hero_slider",
+            });
+            nextSlide();
+          }}
           className="pointer-events-auto rounded-full border border-white/30 bg-black/20 p-3 text-white backdrop-blur-md transition-all hover:bg-black/40 active:scale-90"
           aria-label="Next Slide"
         >

@@ -8,6 +8,7 @@ import axios from "axios";
 import { useQuery } from "@tanstack/react-query";
 import { useLanguage } from "@/context/language-context";
 import { getOptimizedImageUrl } from "@/lib/image-utils";
+import { trackSelectItem, trackViewItemList } from "@/lib/gtm";
 
 export type Product = {
   id: string;
@@ -101,6 +102,14 @@ export default function Products({ initialProducts = [] }: ProductsProps) {
     gcTime: 30 * 60 * 1000,
   });
 
+  const hasTrackedImpression = React.useRef(false);
+  React.useEffect(() => {
+    if (products.length > 0 && !hasTrackedImpression.current) {
+      hasTrackedImpression.current = true;
+      trackViewItemList(products, "Homepage Best Sellers");
+    }
+  }, [products]);
+
   if (loading && products.length === 0) {
     return <ProductsSkeleton />;
   }
@@ -143,6 +152,9 @@ export default function Products({ initialProducts = [] }: ProductsProps) {
                 key={productId}
                 href={`/shop/${productId}`}
                 prefetch={true}
+                onClick={() =>
+                  trackSelectItem(product, index + 1, "Homepage Best Sellers")
+                }
                 className="group flex flex-col bg-white rounded-xl sm:rounded-2xl lg:rounded-3xl border border-gray-100 overflow-hidden shadow-xs hover:shadow-xl hover:shadow-emerald-950/10 transition-all duration-300 hover:-translate-y-1"
               >
                 {/* Image Container */}
