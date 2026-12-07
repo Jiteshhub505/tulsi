@@ -2,7 +2,6 @@
 
 import Footer from "@/components/landing/Footer";
 import { Header } from "@/components/landing/Header";
-import SiteInitialLoader from "@/components/landing/SiteInitialLoader";
 import FloatingSpinToWin from "@/components/rewards/FloatingSpinToWin";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
@@ -24,7 +23,6 @@ export default function Providers({ children }: { children: React.ReactNode }) {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <SiteInitialLoader />
       <Header />
       {children}
       <FloatingSpinToWin />

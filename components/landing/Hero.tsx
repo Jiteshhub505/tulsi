@@ -141,7 +141,7 @@ export default function Hero() {
                 src={slides[current].desktopImage}
                 alt={slides[current].alt}
                 fill
-                priority
+                priority={current === 0}
                 sizes="100vw"
                 className="object-cover object-top"
               />
@@ -152,7 +152,7 @@ export default function Hero() {
                 src={slides[current].mobileImage}
                 alt={slides[current].alt}
                 fill
-                priority
+                priority={current === 0}
                 sizes="100vw"
                 className="object-cover object-center scale-[1.3]"
               />

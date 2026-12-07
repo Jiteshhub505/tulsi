@@ -106,14 +106,15 @@ export const POST = async (req: Request) => {
     }
     const subtotalAfterCoupon = subtotal - discount;
 
-    // Apply Tulsi Coins
+    // Apply Tulsi Coins (reuse single wallet lookup)
     let coinDiscount = 0;
     let validatedCoinsUsed = 0;
+    let wallet: any = null;
 
-    if (coinsToUse > 0 && cleanPhone) {
+    if (cleanPhone) {
       const CoinWallet = (await import("@/db/models")).CoinWallet;
-      const wallet = await CoinWallet.findOne({ phone: cleanPhone });
-      if (wallet && wallet.balance >= coinsToUse) {
+      wallet = await CoinWallet.findOne({ phone: cleanPhone });
+      if (coinsToUse > 0 && wallet && wallet.balance >= coinsToUse) {
         coinDiscount = Math.min(coinsToUse, Math.floor(subtotalAfterCoupon * 0.5));
         validatedCoinsUsed = coinDiscount;
       }
@@ -137,59 +138,60 @@ export const POST = async (req: Request) => {
       coinDiscount: coinDiscount,
     });
 
-    // Deduct coins & award 5% cashback coins
-    if (cleanPhone) {
-      const CoinWallet = (await import("@/db/models")).CoinWallet;
-      const wallet = await CoinWallet.findOne({ phone: cleanPhone });
-      if (wallet) {
-        if (validatedCoinsUsed > 0) {
-          wallet.balance = Math.max(0, wallet.balance - validatedCoinsUsed);
-          wallet.totalSpent = (wallet.totalSpent || 0) + validatedCoinsUsed;
-          wallet.history.push({
-            type: "order_redeem",
-            amount: -validatedCoinsUsed,
-            orderId,
-            description: `🪙 Redeemed on Order #${orderId}`,
-            date: new Date(),
-          });
-        }
-        // Random 10 to 20 bonus Tulsi Coins on order
-        const earnedCoins = Math.floor(Math.random() * 11) + 10;
-        if (earnedCoins > 0) {
-          wallet.balance += earnedCoins;
-          wallet.totalEarned = (wallet.totalEarned || 0) + earnedCoins;
-          wallet.history.push({
-            type: "order_earn",
-            amount: earnedCoins,
-            orderId,
-            description: `🌿 ${earnedCoins} Bonus Tulsi Coins on Order #${orderId}`,
-            date: new Date(),
-          });
-        }
-        await wallet.save();
-      }
+    // Update wallet, order items, inventory stock, and cart status in parallel
+    const postOrderTasks: Promise<unknown>[] = [
+      OrderItem.insertMany(
+        cartItems.map((item) => ({
+          order_id: orderId,
+          product_id: item.productId,
+          price: priceById.get(item.productId) ?? 0,
+          quantity: item.quantity,
+        }))
+      ),
+      Cart.updateOne({ _id: cart.id }, { $set: { status: "completed" } }),
+    ];
+
+    const stockBulkOps = cartItems
+      .filter((item) => item.productId && item.quantity > 0)
+      .map((item) => ({
+        updateOne: {
+          filter: { _id: item.productId },
+          update: { $inc: { inStock: -item.quantity } },
+        },
+      }));
+
+    if (stockBulkOps.length > 0) {
+      postOrderTasks.push(Product.bulkWrite(stockBulkOps));
     }
 
-    await OrderItem.insertMany(
-      cartItems.map((item) => ({
-        order_id: orderId,
-        product_id: item.productId,
-        price: priceById.get(item.productId) ?? 0,
-        quantity: item.quantity,
-      })),
-    );
-
-    // Automatically decrement product inventory stock for placed items
-    for (const item of cartItems) {
-      if (item.productId && item.quantity > 0) {
-        await Product.findByIdAndUpdate(item.productId, {
-          $inc: { inStock: -item.quantity },
+    if (wallet) {
+      if (validatedCoinsUsed > 0) {
+        wallet.balance = Math.max(0, wallet.balance - validatedCoinsUsed);
+        wallet.totalSpent = (wallet.totalSpent || 0) + validatedCoinsUsed;
+        wallet.history.push({
+          type: "order_redeem",
+          amount: -validatedCoinsUsed,
+          orderId,
+          description: `🪙 Redeemed on Order #${orderId}`,
+          date: new Date(),
         });
       }
+      const earnedCoins = Math.floor(Math.random() * 11) + 10;
+      if (earnedCoins > 0) {
+        wallet.balance += earnedCoins;
+        wallet.totalEarned = (wallet.totalEarned || 0) + earnedCoins;
+        wallet.history.push({
+          type: "order_earn",
+          amount: earnedCoins,
+          orderId,
+          description: `🌿 ${earnedCoins} Bonus Tulsi Coins on Order #${orderId}`,
+          date: new Date(),
+        });
+      }
+      postOrderTasks.push(wallet.save());
     }
 
-    cart.status = "completed";
-    await cart.save();
+    await Promise.all(postOrderTasks);
 
     // Automatically push to Shiprocket in background
     try {

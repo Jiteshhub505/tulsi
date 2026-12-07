@@ -1,10 +1,14 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import dynamic from "next/dynamic";
 import { Sparkles, Gift } from "lucide-react";
-import SpinWheelModal from "./SpinWheelModal";
 import axios from "axios";
 import { trackSpinWheel } from "@/lib/gtm";
+
+const SpinWheelModal = dynamic(() => import("./SpinWheelModal"), {
+  ssr: false,
+});
 
 export default function FloatingSpinToWin() {
   const [modalOpen, setModalOpen] = useState(false);

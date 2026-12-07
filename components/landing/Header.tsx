@@ -2,20 +2,22 @@
 
 import React, { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { ShoppingCart, Menu, X, Home, ShoppingBag, Info, User, LogOut } from "lucide-react";
 import { Sheet, SheetTrigger } from "@/components/ui/sheet";
-import CartDrawer from "./CartDrawer";
 import axios from "axios";
 import { getFavorites } from "@/lib/favorites";
-import LoginModal from "./LoginModal";
 import { useLanguage } from "@/context/language-context";
 import {
   trackNavigationClick,
   trackButtonClick,
   trackLanguageSwitch,
 } from "@/lib/gtm";
+
+const CartDrawer = dynamic(() => import("./CartDrawer"), { ssr: false });
+const LoginModal = dynamic(() => import("./LoginModal"), { ssr: false });
 
 // ── Mobile Drawer rendered via Portal so it escapes nav's stacking context ──
 function MobileDrawer({

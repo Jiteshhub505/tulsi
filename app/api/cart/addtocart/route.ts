@@ -4,32 +4,37 @@ import { getCartUserId } from "@/lib/cart/getCartUserId";
 import { NextResponse } from "next/server";
 
 export async function POST(req: Request) {
-  await connectDB();
   try {
-    const { productId, quantity } = await req.json();
-    const addQty = quantity && typeof quantity === "number" && quantity > 0 ? quantity : 1;
-    const userId = await getCartUserId();
+    const [, { productId, quantity }, userId] = await Promise.all([
+      connectDB(),
+      req.json(),
+      getCartUserId(),
+    ]);
 
-    // 1️⃣ Get or create active cart for this unique user / device
-    let existingCart = await Cart.findOne({ userId, status: "active" });
-    if (!existingCart) {
-      existingCart = await Cart.create({ userId, status: "active" });
+    const addQty =
+      quantity && typeof quantity === "number" && quantity > 0 ? quantity : 1;
+
+    // 1. Atomically get or create active cart
+    const existingCart = (await Cart.findOneAndUpdate(
+      { userId, status: "active" },
+      { $setOnInsert: { userId, status: "active" } },
+      { upsert: true, new: true }
+    ).lean()) as { _id?: string; id?: string } | null;
+
+    const cartId = existingCart?.id || existingCart?._id;
+    if (!cartId) {
+      return NextResponse.json(
+        { success: false, message: "Could not initialize cart" },
+        { status: 500 }
+      );
     }
-    const cartId = existingCart.id;
 
-    // 2️⃣ Check item
-    const item = await CartItem.findOne({ cartId, productId });
-
-    if (item) {
-      item.quantity += addQty;
-      await item.save();
-    } else {
-      await CartItem.create({
-        cartId,
-        productId,
-        quantity: addQty,
-      });
-    }
+    // 2. Atomically increment or insert cart item
+    await CartItem.findOneAndUpdate(
+      { cartId, productId },
+      { $inc: { quantity: addQty } },
+      { upsert: true, new: true }
+    ).lean();
 
     return NextResponse.json({ success: true });
   } catch (err) {

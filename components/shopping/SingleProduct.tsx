@@ -911,6 +911,7 @@ export default function SingleProduct({
   };
 
   const handleAddToBag = async () => {
+    if (isAdding) return;
     setIsAdding(true);
     try {
       const prodId = product?.id || (product as any)?._id || id;
@@ -936,7 +937,9 @@ export default function SingleProduct({
   };
 
   const handleBuyNow = async () => {
+    if (isAdding) return;
     setIsAdding(true);
+    router.prefetch("/cart?checkout=true");
     try {
       const prodId = product?.id || (product as any)?._id || id;
       const packMultiplier = selectedPack === 1 ? 2 : 1;
