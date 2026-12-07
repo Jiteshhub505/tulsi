@@ -10,6 +10,7 @@ import { useLanguage } from "@/context/language-context";
 import { getFavorites } from "@/lib/favorites";
 import { getOptimizedImageUrl } from "@/lib/image-utils";
 import { useQuery } from "@tanstack/react-query";
+import AutoPlayVideoCard from "../shopping/AutoPlayVideoCard";
 
 type Product = {
   id: string;
@@ -176,6 +177,20 @@ export default function HeroFIlterProducts({ initialProducts = [] }: HeroFIlterP
               <ArrowRight className="size-4 sm:size-5" />
             </button>
           </Link>
+        </div>
+
+        {/* 3 Product Video Reviews */}
+        <div className="mt-14 pt-10 border-t border-stone-200/80">
+          <h3 className="text-2xl sm:text-3xl font-black text-center text-stone-900 tracking-tight mb-6">
+            {t("Video Reviews")}
+          </h3>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 max-w-5xl mx-auto justify-items-center">
+            {["/oil1.mp4", "/liver1.mp4", "/kidney1.mp4"].map((src) => (
+              <div key={src} className="w-full max-w-[320px]">
+                <AutoPlayVideoCard src={src} />
+              </div>
+            ))}
+          </div>
         </div>
       </div>
     </section>

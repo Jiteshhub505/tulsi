@@ -11,7 +11,6 @@ import { getOptimizedImageUrl } from "@/lib/image-utils";
 import React, { useEffect, useState, Fragment } from "react";
 import {
   Star,
-  Check,
   Shield,
   Truck,
   Sparkles,
@@ -47,6 +46,7 @@ import { isFavorite, toggleFavorite } from "@/lib/favorites";
 import { useLanguage } from "@/context/language-context";
 import SingleProductSkeleton from "./SingleProductSkeleton";
 import ProductReviews from "./ProductReviews";
+import AutoPlayVideoCard from "./AutoPlayVideoCard";
 import {
   trackViewItem,
   trackAddToCart,
@@ -807,6 +807,19 @@ export default function SingleProduct({
     staleTime: 5 * 60 * 1000,
   });
 
+  const resolvedProductId = String(product?._id || product?.id || id);
+  const { data: reviewSummaryData } = useQuery({
+    queryKey: ["product-reviews", resolvedProductId, "recent"],
+    queryFn: async () => {
+      const res = await axios.get(
+        `/api/reviews?productId=${encodeURIComponent(resolvedProductId)}&sort=recent`
+      );
+      return res.data;
+    },
+    enabled: Boolean(product && resolvedProductId),
+    staleTime: 60 * 1000,
+  });
+
   // ---------------- QUERY: Related / Similar Products ----------------
   const { data: relatedProducts = [], isLoading: relatedLoading } = useQuery({
     queryKey: ["all-products"],
@@ -991,8 +1004,8 @@ export default function SingleProduct({
     );
   }
 
-  const rating = 4.9;
-  const reviewCount = 238;
+  const rating = reviewSummaryData?.stats?.averageRating ?? 4.5;
+  const reviewCount = reviewSummaryData?.stats?.totalRatings ?? 50;
   const basePrice = product.discountPrice ?? product.price;
   const originalPrice = product.price;
   const discountPercent = product.discountPrice
@@ -1167,7 +1180,7 @@ export default function SingleProduct({
                 className="inline-flex items-center gap-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 text-xs font-bold px-3 py-1 rounded-full shadow-2xs transition-colors cursor-pointer"
               >
                 <span className="w-2 h-2 rounded-full bg-emerald-600 animate-ping inline-block" />
-                <Star size={13} className="fill-amber-500 text-amber-500" /> {rating} ({reviewCount.toLocaleString()} {t("Customer Reviews")})
+                <Star size={13} className="fill-amber-400 text-amber-400" /> {Number(rating).toFixed(1)} ({reviewCount.toLocaleString()} {t("Customer Reviews")})
               </a>
               <span className="text-xs font-bold uppercase tracking-wider text-emerald-800 bg-emerald-100/70 px-3 py-1 rounded-full">
                 {t(product.category)}
@@ -1184,36 +1197,115 @@ export default function SingleProduct({
               </p>
             </div>
 
-            {/* Pricing Box (Kapiva Style with Green tint & clean tags) */}
-            <div className="bg-emerald-950/5 border border-emerald-900/15 p-4 sm:p-5 rounded-2xl">
-              <div className="flex items-baseline justify-between flex-wrap gap-2">
-                <div className="flex items-baseline gap-3">
-                  <span className="text-3xl sm:text-4xl font-black text-stone-950">
-                    ₹{currentPack.price.toLocaleString()}
-                  </span>
-                  {currentPack.origPrice && (
-                    <span className="text-lg text-stone-400 line-through font-medium">
-                      ₹{currentPack.origPrice.toLocaleString()}
+            {/* Pricing Box (Clean MRP + Discount Pill + UPI Offer Strip) */}
+            {(() => {
+              const packDiscPct =
+                currentPack.origPrice && currentPack.origPrice > currentPack.price
+                  ? Math.round(
+                      ((currentPack.origPrice - currentPack.price) /
+                        currentPack.origPrice) *
+                        100
+                    )
+                  : discountPercent;
+              const upiDiscount = currentPack.price >= 1000 ? 50 : 25;
+              const upiPrice = Math.max(1, currentPack.price - upiDiscount);
+
+              return (
+                <div className="bg-white border border-stone-200 rounded-2xl p-4 sm:p-5 space-y-3.5 shadow-2xs">
+                  {/* Top Price Row */}
+                  <div className="flex items-center flex-wrap gap-2.5">
+                    <span className="text-3xl sm:text-4xl font-black text-stone-950 tracking-tight">
+                      ₹{currentPack.price.toLocaleString()}
                     </span>
-                  )}
-                  {selectedPack === 1 && (
-                    <span className="bg-rose-600 text-white text-xs font-black px-2.5 py-1 rounded-md shadow-xs flex items-center gap-1">
-                      <Flame size={12} className="fill-white" /> ₹100 {t("EXTRA OFF")}
+
+                    {currentPack.origPrice && currentPack.origPrice > currentPack.price && (
+                      <span className="text-sm sm:text-base text-stone-400 font-medium">
+                        MRP{" "}
+                        <span className="line-through">
+                          ₹{currentPack.origPrice.toLocaleString()}
+                        </span>
+                      </span>
+                    )}
+
+                    {packDiscPct > 0 && (
+                      <span className="bg-emerald-700 text-white text-xs font-extrabold px-3 py-1 rounded-full">
+                        {packDiscPct}% {t("OFF")}
+                      </span>
+                    )}
+
+                    <span className="text-xs text-stone-400 font-medium">
+                      ({t("Incl. of all taxes")})
                     </span>
-                  )}
+                  </div>
+
+                  {/* Green UPI Offer Bar with PhonePe, Paytm & Google Pay Logos */}
+                  <button
+                    type="button"
+                    onClick={handleBuyNow}
+                    className="w-full bg-emerald-50 hover:bg-emerald-100/80 border border-emerald-200/70 rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2 transition-colors cursor-pointer group text-left"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0 flex-wrap">
+                      {/* Green % Badge + Payment App Logos */}
+                      <div className="flex items-center -space-x-1.5 shrink-0">
+                        {/* Green % Seal */}
+                        <span className="w-7 h-7 rounded-full bg-emerald-700 text-white font-black text-xs flex items-center justify-center border-2 border-white shadow-2xs z-20">
+                          %
+                        </span>
+
+                        {/* Google Pay (GPay) Logo */}
+                        <span
+                          title="Google Pay"
+                          className="w-7 h-7 rounded-full bg-white flex items-center justify-center border border-stone-200 shadow-2xs z-10"
+                        >
+                          <svg viewBox="0 0 24 24" className="w-4 h-4" aria-hidden="true">
+                            <path
+                              fill="#4285F4"
+                              d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.4c-.2 1.2-.9 2.3-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.3z"
+                            />
+                            <path
+                              fill="#34A853"
+                              d="M12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 .9-3.4.9-2.6 0-4.8-1.8-5.6-4.1H3.1v2.6C4.8 19.8 8.1 22 12 22z"
+                            />
+                            <path
+                              fill="#FBBC05"
+                              d="M6.4 13.9c-.2-.6-.3-1.2-.3-1.9s.1-1.3.3-1.9V7.5H3.1C2.4 8.9 2 10.4 2 12s.4 3.1 1.1 4.5l3.3-2.6z"
+                            />
+                            <path
+                              fill="#EA4335"
+                              d="M12 6c1.5 0 2.8.5 3.8 1.5l2.9-2.9C16.9 2.9 14.7 2 12 2 8.1 2 4.8 4.2 3.1 7.5l3.3 2.6C7.2 7.8 9.4 6 12 6z"
+                            />
+                          </svg>
+                        </span>
+
+                        {/* Paytm Logo */}
+                        <span
+                          title="Paytm"
+                          className="w-7 h-7 rounded-full bg-white flex items-center justify-center border border-stone-200 shadow-2xs z-0"
+                        >
+                          <span className="text-[8px] font-black tracking-tighter leading-none">
+                            <span className="text-[#002970]">Pay</span>
+                            <span className="text-[#00baf2]">tm</span>
+                          </span>
+                        </span>
+                      </div>
+
+                      <span className="text-xs sm:text-sm text-emerald-950 font-medium">
+                        {t("Buy as Low at")}{" "}
+                        <strong className="font-black text-stone-950">
+                          ₹{upiPrice.toLocaleString()}
+                        </strong>{" "}
+                        {t("with")}{" "}
+                        <strong className="font-black text-stone-950">UPI</strong>
+                      </span>
+                    </div>
+
+                    <span className="text-emerald-700 font-bold text-lg leading-none shrink-0 group-hover:translate-x-0.5 transition-transform">
+                      →
+                    </span>
+                  </button>
                 </div>
-                <span className="text-xs font-extrabold text-emerald-800 bg-emerald-100 px-3 py-1 rounded-full border border-emerald-200">
-                  ✓ {t("In Stock & Ready to Ship")}
-                </span>
-              </div>
-              <p className="text-xs text-stone-500 font-medium mt-2">
-                {selectedPack === 1 ? (
-                  <span className="text-emerald-800 font-bold">{t("You save ₹100 extra on this 2-Pack value bundle!")}</span>
-                ) : (
-                  t("Inclusive of all taxes • Free Shipping on all Prepaid Orders")
-                )}
-              </p>
-            </div>
+              );
+            })()}
 
             {/* Key Bullet Highlights with Green Checkmarks (Dynamic per Product) */}
             <div className="space-y-2 py-1">
@@ -1304,37 +1396,6 @@ export default function SingleProduct({
                   {t("Buy Now")}
                 </button>
               </div>
-            </div>
-
-            {/* Pincode Delivery Check */}
-            <div className="bg-white border border-stone-200 rounded-2xl p-3.5 space-y-2">
-              <div className="flex items-center justify-between text-xs font-bold text-stone-700">
-                <span className="flex items-center gap-1.5">
-                  <Truck size={15} className="text-emerald-700" />
-                  {t("Estimated Delivery & COD Availability")}
-                </span>
-              </div>
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  maxLength={6}
-                  value={pincode}
-                  onChange={(e) => setPincode(e.target.value.replace(/\D/g, ""))}
-                  placeholder="Enter 6-digit Pincode"
-                  className="flex-1 text-xs sm:text-sm px-3.5 py-2 border border-stone-300 rounded-xl focus:outline-none focus:border-emerald-700 bg-stone-50"
-                />
-                <button
-                  onClick={handleCheckPincode}
-                  className="bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold px-4 py-2 rounded-xl transition cursor-pointer"
-                >
-                  {t("Check")}
-                </button>
-              </div>
-              {pincodeMsg && (
-                <p className="text-xs font-bold text-emerald-800 flex items-center gap-1 pt-1">
-                  <Check size={14} /> {pincodeMsg}
-                </p>
-              )}
             </div>
 
             {/* 3-Pillar Badges: COD, Secure Payment, Free Delivery */}
@@ -1538,14 +1599,6 @@ export default function SingleProduct({
         </div>
       </section>
 
-      {/* ---------------- 6. RATINGS & REVIEWS (DATABASE DRIVEN) ---------------- */}
-      <div id="reviews">
-        <ProductReviews
-          productId={String(product?._id || product?.id || id)}
-          productName={product?.name || product?.title || ""}
-        />
-      </div>
-
 
 
       {/* ---------------- 8. KEY INGREDIENTS BANNER & BOTANICAL TABLE ---------------- */}
@@ -1633,6 +1686,43 @@ export default function SingleProduct({
 
       </section>
 
+      {/* ---------------- PRODUCT VIDEOS SECTION (OIL / LIVER / KIDNEY) ---------------- */}
+      {(() => {
+        const pLower = `${product?.name || ""} ${product?.title || ""} ${product?.category || ""}`.toLowerCase();
+        let productVideos: string[] = [];
+
+        if (pLower.includes("oil") || pLower.includes("pain")) {
+          productVideos = ["/oil1.mp4", "/oil2.mp4", "/oil3.mp4"];
+        } else if (pLower.includes("liver")) {
+          productVideos = ["/liver1.mp4", "/liver2.mp4"];
+        } else if (pLower.includes("kidney")) {
+          productVideos = ["/kidney1.mp4", "/kidney2.mp4"];
+        }
+
+        if (productVideos.length === 0) return null;
+
+        return (
+          <section className="py-10 px-4 sm:px-6 max-w-7xl mx-auto">
+            <h2 className="text-2xl sm:text-3xl font-black text-center text-stone-950 tracking-tight mb-6">
+              {t("Video Reviews")}
+            </h2>
+            <div
+              className={`grid gap-6 justify-items-center ${
+                productVideos.length === 3
+                  ? "grid-cols-1 sm:grid-cols-3 max-w-5xl mx-auto"
+                  : "grid-cols-1 sm:grid-cols-2 max-w-2xl mx-auto"
+              }`}
+            >
+              {productVideos.map((src) => (
+                <div key={src} className="w-full max-w-[320px]">
+                  <AutoPlayVideoCard src={src} />
+                </div>
+              ))}
+            </div>
+          </section>
+        );
+      })()}
+
       {/* ---------------- 9. SUITABLE FOR SECTION (SIMPLE ELEGANT BOX) ---------------- */}
       <section className="max-w-3xl mx-auto px-4 sm:px-6 my-12 text-center space-y-4">
         <h3 className="text-lg sm:text-xl font-black tracking-widest uppercase text-stone-900">
@@ -1696,6 +1786,14 @@ export default function SingleProduct({
           </div>
         </div>
       </section>
+
+      {/* ---------------- RATINGS & REVIEWS (DATABASE DRIVEN) ---------------- */}
+      <div id="reviews">
+        <ProductReviews
+          productId={String(product?._id || product?.id || id)}
+          productName={product?.name || product?.title || ""}
+        />
+      </div>
 
 
 
