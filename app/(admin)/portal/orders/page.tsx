@@ -23,10 +23,12 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Trash2 } from "lucide-react";
 import { Order } from "../page";
+import { useAdminBasePath } from "@/lib/admin-path";
 
 const LIMIT = 10;
 
 const Page = () => {
+  const adminBase = useAdminBasePath();
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(0);
   const [orders, setOrders] = useState<Order[]>([]);
@@ -201,7 +203,7 @@ const Page = () => {
                       </TableCell>
                       <TableCell className="text-right">
                         <div className="flex items-center justify-end gap-2">
-                          <Link href={`/admin-1234567-edtyufhjewdkj-5678/orders/userspecific?userId=${order.user_id}&orderId=${order.order_id}`}>
+                          <Link href={`${adminBase}/orders/userspecific?userId=${order.user_id}&orderId=${order.order_id}`}>
                             <button className="text-xs font-semibold px-3 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-800 transition cursor-pointer">
                               Manage
                             </button>

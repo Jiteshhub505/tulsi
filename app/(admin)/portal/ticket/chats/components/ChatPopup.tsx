@@ -10,10 +10,12 @@ import {
 import { updateCategories } from "../../action/updateticket";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useAdminBasePath } from "@/lib/admin-path";
 type ChatPopupProps = {
   ticketId: string;
 };
 function ChatPopup({ ticketId }: ChatPopupProps) {
+  const adminBase = useAdminBasePath();
   const [open, setOpen] = useState(false);
   const router = useRouter();
   return (
@@ -39,7 +41,7 @@ function ChatPopup({ ticketId }: ChatPopupProps) {
               onClick={() => {
                 setOpen(false);
                 updateCategories(`${ticketId}`, "completed");
-                router.push("/admin-1234567-edtyufhjewdkj-5678/ticket");
+                router.push(`${adminBase}/ticket`);
               }}
             >
               Yes

@@ -1,13 +1,28 @@
 import { NextRequest, NextResponse } from "next/server";
 
-// Auth verification has been disabled for now (local/dev mode).
-// Previously this redirected unauthenticated/non-admin users away from
-// /admin, /cart, /profile, and /details. Re-enable by restoring the
-// token/role checks here once auth is wired back up.
 export async function proxy(req: NextRequest) {
+  const { pathname } = req.nextUrl;
+  const adminPath = (process.env.ADMIN_PATH || "").replace(/^\/+|\/+$/g, "");
+
+  // Block direct access to the internal /portal route
+  if (pathname === "/portal" || pathname.startsWith("/portal/")) {
+    return NextResponse.rewrite(new URL("/not-found", req.url));
+  }
+
+  // Rewrite secret ADMIN_PATH from .env to internal /portal
+  if (
+    adminPath &&
+    (pathname === `/${adminPath}` || pathname.startsWith(`/${adminPath}/`))
+  ) {
+    const suffix = pathname.slice(adminPath.length + 1); // "" or "/orders", etc.
+    const targetUrl = req.nextUrl.clone();
+    targetUrl.pathname = `/portal${suffix}`;
+    return NextResponse.rewrite(targetUrl);
+  }
+
   return NextResponse.next();
 }
 
 export const config = {
-  matcher: ["/admin/:path*", "/cart/:path*", "/profile/:path*"],
+  matcher: ["/((?!api|_next/static|_next/image|favicon.ico|.*\\..*).*)"],
 };

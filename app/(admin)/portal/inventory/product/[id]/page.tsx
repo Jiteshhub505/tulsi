@@ -16,8 +16,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ProductFormFields } from "@/components/admin/ProductFormFields";
 import { uploadImagesToCloudinary } from "@/lib/admin/uploadImages";
+import { useAdminBasePath } from "@/lib/admin-path";
 
 export default function EditProductPage() {
+  const adminBase = useAdminBasePath();
   const [product, setProduct] = useState<ProductType | null>(null);
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
@@ -120,7 +122,7 @@ export default function EditProductPage() {
       const response = await axios.put(`/api/admin/products/updateproduct/${id}`, data);
       if (response.data.success) {
         toast.success("Product updated successfully");
-        router.replace("/admin-1234567-edtyufhjewdkj-5678/inventory");
+        router.replace(`${adminBase}/inventory`);
       } else {
         toast.error(response.data.msg || "Failed to update product. Please try again.");
       }
@@ -134,7 +136,7 @@ export default function EditProductPage() {
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-8">
-      <Link href="/admin-1234567-edtyufhjewdkj-5678/inventory">
+      <Link href={`${adminBase}/inventory`}>
         <Button variant="ghost" size="sm" className="mb-4">
           <ArrowLeft className="size-4" />
           Back to Inventory

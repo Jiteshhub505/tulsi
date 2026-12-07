@@ -5,28 +5,29 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { Logo } from "@/components/logo";
+import { useAdminBasePath } from "@/lib/admin-path";
 import { LayoutDashboard, Menu, Receipt, ShoppingBag, Store, Ticket, X, LogOut, Smartphone, type LucideIcon } from "lucide-react";
 
 type NavItem = { title: string; href: string; icon: LucideIcon };
 
-const prefix = "/admin-1234567-edtyufhjewdkj-5678";
-
-const items: NavItem[] = [
-  { title: "Dashboard", href: `${prefix}`, icon: LayoutDashboard },
-  { title: "Orders", href: `${prefix}/orders`, icon: Receipt },
-  { title: "Inventory", href: `${prefix}/inventory`, icon: Store },
-  { title: "Coupons", href: `${prefix}/coupons`, icon: Ticket },
-  { title: "Add Product", href: `${prefix}/addproduct`, icon: ShoppingBag },
-  { title: "Numbers", href: `${prefix}/numbers`, icon: Smartphone },
-];
-
 function NavLinks({
   pathname,
+  prefix,
   onNavigate,
 }: {
   pathname: string;
+  prefix: string;
   onNavigate?: () => void;
 }) {
+  const items: NavItem[] = [
+    { title: "Dashboard", href: `${prefix}`, icon: LayoutDashboard },
+    { title: "Orders", href: `${prefix}/orders`, icon: Receipt },
+    { title: "Inventory", href: `${prefix}/inventory`, icon: Store },
+    { title: "Coupons", href: `${prefix}/coupons`, icon: Ticket },
+    { title: "Add Product", href: `${prefix}/addproduct`, icon: ShoppingBag },
+    { title: "Numbers", href: `${prefix}/numbers`, icon: Smartphone },
+  ];
+
   return (
     <nav className="px-3.5 py-5 space-y-2">
       {items.map((item) => {
@@ -55,6 +56,7 @@ function NavLinks({
 
 const AdminSidebar = () => {
   const pathname = usePathname();
+  const prefix = useAdminBasePath();
   const [open, setOpen] = useState(false);
 
   return (
@@ -76,7 +78,7 @@ const AdminSidebar = () => {
                   <X className="h-5 w-5" />
                 </button>
               </div>
-              <NavLinks pathname={pathname} onNavigate={() => setOpen(false)} />
+              <NavLinks pathname={pathname} prefix={prefix} onNavigate={() => setOpen(false)} />
             </div>
             <div className="p-4 border-t">
               <button
@@ -101,7 +103,7 @@ const AdminSidebar = () => {
               <Logo className="h-7" />
             </Link>
           </div>
-          <NavLinks pathname={pathname} />
+          <NavLinks pathname={pathname} prefix={prefix} />
         </div>
         <div className="p-4 border-t">
           <button

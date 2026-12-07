@@ -12,6 +12,7 @@ import { useEffect, useState } from "react";
 import axios from "axios";
 import Link from "next/link";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useAdminBasePath } from "@/lib/admin-path";
 
 type Tickets = {
   id: string;
@@ -22,6 +23,7 @@ type Tickets = {
 }[];
 
 export default function TicketsTable() {
+  const adminBase = useAdminBasePath();
   ////////////////////CONSTS/////////////////////////////
   const [tickets, setTickets] = useState<Tickets>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -96,7 +98,7 @@ export default function TicketsTable() {
             <TableRow key={ticket.id}>
               <TableCell className="font-medium">
                 <Link
-                  href={`/admin-1234567-edtyufhjewdkj-5678/ticket/chats/${ticket.id}`}
+                  href={`${adminBase}/ticket/chats/${ticket.id}`}
                   className="hover:underline cursor-pointer"
                 >
                   {ticket.subject}

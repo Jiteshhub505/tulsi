@@ -14,6 +14,7 @@ import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { exportPDF } from "@/lib/admin/export/pdf";
 import { Logo } from "@/components/logo";
+import { useAdminBasePath } from "@/lib/admin-path";
 
 type MonthlyData = { month: string; total: number };
 type Stats = {
@@ -68,6 +69,7 @@ const fetchOrders = async (): Promise<Order[]> => {
 };
 
 export default function Dashboard() {
+  const adminBase = useAdminBasePath();
   const { data: stats, isLoading: statsLoading, isError: statsError } = useQuery<Stats>({
     queryKey: ["admin-stats"],
     queryFn: fetchStats,
@@ -224,7 +226,7 @@ export default function Dashboard() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle>Recent Orders</CardTitle>
-            <Link href="/admin-1234567-edtyufhjewdkj-5678/orders">
+            <Link href={`${adminBase}/orders`}>
               <Button variant="ghost" size="sm">View All</Button>
             </Link>
           </CardHeader>
@@ -245,7 +247,7 @@ export default function Dashboard() {
                         {order.order_status === "created" ? "Order Placed" : order.order_status}
                       </Badge>
                     </div>
-                    <Link href={`/admin-1234567-edtyufhjewdkj-5678/orders/userspecific?userId=${order.user_id}&orderId=${order.order_id}`}>
+                    <Link href={`${adminBase}/orders/userspecific?userId=${order.user_id}&orderId=${order.order_id}`}>
                       <Button size="sm" variant="outline">Details</Button>
                     </Link>
                   </div>

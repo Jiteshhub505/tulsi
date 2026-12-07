@@ -1,5 +1,6 @@
 "use client";
 import axios from "axios";
+import { useAdminBasePath } from "@/lib/admin-path";
 import { useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import {
@@ -80,6 +81,7 @@ const CATEGORY_OPTIONS = [
 ];
 
 const Page = () => {
+  const adminBase = useAdminBasePath();
   const [products, setProducts] = useState<ProductType[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -183,7 +185,7 @@ const Page = () => {
           <p className="text-sm text-muted-foreground">Monitor and manage product stock levels & best sellers</p>
         </div>
 
-        <Link href="/admin-1234567-edtyufhjewdkj-5678/addproduct">
+        <Link href={`${adminBase}/addproduct`}>
           <Button>
             <Plus className="size-4" />
             Add Product
@@ -233,7 +235,7 @@ const Page = () => {
       {!loading && products.length === 0 && (
         <div className="flex flex-col items-center justify-center gap-3 rounded-lg border border-dashed py-16 text-center">
           <p className="text-sm text-muted-foreground">No products yet — add your first one</p>
-          <Link href="/admin-1234567-edtyufhjewdkj-5678/addproduct">
+          <Link href={`${adminBase}/addproduct`}>
             <Button>
               <Plus className="size-4" />
               Add Product
@@ -327,7 +329,7 @@ const Page = () => {
                 </CardContent>
 
                 <CardFooter className="flex items-center justify-between gap-2 p-4 pt-0">
-                  <Link href={`/admin-1234567-edtyufhjewdkj-5678/inventory/product/${product.id || product._id}`} className="flex-1">
+                  <Link href={`${adminBase}/inventory/product/${product.id || product._id}`} className="flex-1">
                     <Button size="sm" className="w-full">Edit Product</Button>
                   </Link>
                   <Button

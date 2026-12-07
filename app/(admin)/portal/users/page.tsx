@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import axios from "axios";
+import { useAdminBasePath } from "@/lib/admin-path";
 import {
   Table,
   TableBody,
@@ -51,6 +52,7 @@ interface User {
 }
 
 export default function UsersPage() {
+  const adminBase = useAdminBasePath();
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
@@ -240,7 +242,7 @@ export default function UsersPage() {
                               Copy User ID
                             </DropdownMenuItem>
                             <Link
-                              href={`/admin-1234567-edtyufhjewdkj-5678/orders/userspecific?userId=${user.id}&orderId=*`}
+                              href={`${adminBase}/orders/userspecific?userId=${user.id}&orderId=*`}
                             >
                               <DropdownMenuItem className="cursor-pointer">
                                 View Transactions

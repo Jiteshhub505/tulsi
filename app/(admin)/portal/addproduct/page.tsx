@@ -14,8 +14,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ProductFormFields } from "@/components/admin/ProductFormFields";
 import { uploadImagesToCloudinary } from "@/lib/admin/uploadImages";
+import { useAdminBasePath } from "@/lib/admin-path";
 
 export default function AddProductPage() {
+  const adminBase = useAdminBasePath();
   const {
     register,
     handleSubmit,
@@ -68,7 +70,7 @@ export default function AddProductPage() {
       const response = await axios.post("/api/admin/products/addproduct", data);
       if (response.data.success) {
         toast.success("Product added successfully");
-        router.replace("/admin-1234567-edtyufhjewdkj-5678/inventory");
+        router.replace(`${adminBase}/inventory`);
       } else {
         toast.error(response.data.message || "Failed to add product. Please try again.");
       }
@@ -80,7 +82,7 @@ export default function AddProductPage() {
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-8">
-      <Link href="/admin-1234567-edtyufhjewdkj-5678/inventory">
+      <Link href={`${adminBase}/inventory`}>
         <Button variant="ghost" size="sm" className="mb-4">
           <ArrowLeft className="size-4" />
           Back to Inventory
