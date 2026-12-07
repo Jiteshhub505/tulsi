@@ -1121,6 +1121,7 @@ export default function SingleProduct({
                       alt={`thumbnail-${i}`}
                       fill
                       sizes="80px"
+                      unoptimized={img.includes("res.cloudinary.com")}
                       className="object-cover"
                     />
                   </button>
@@ -1160,7 +1161,8 @@ export default function SingleProduct({
                       src={getOptimizedImageUrl(img, { width: 750, quality: "auto:good" })}
                       alt={`${translateText(product.name, product.nameHi)} - view ${idx + 1}`}
                       fill
-                      priority={true}
+                      priority={idx === 0}
+                      unoptimized={img.includes("res.cloudinary.com")}
                       sizes="(max-width: 768px) 100vw, 50vw"
                       className="object-cover transition-transform duration-500 group-hover:scale-105"
                     />

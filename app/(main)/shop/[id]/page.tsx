@@ -1,3 +1,4 @@
+import { cache } from "react";
 import SingleProduct from "@/components/shopping/SingleProduct";
 import connectDB from "@/db/mongoose";
 import { Product } from "@/db/models";
@@ -5,7 +6,18 @@ import { notFound } from "next/navigation";
 import { getOptimizedImageUrl } from "@/lib/image-utils";
 import type { Metadata } from "next";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
+
+const getCachedProduct = cache(async (id: string) => {
+  try {
+    await connectDB();
+    const doc = await Product.findById(id).lean();
+    return doc ? JSON.parse(JSON.stringify(doc)) : null;
+  } catch (err) {
+    console.error("Server product fetch error:", err);
+    return null;
+  }
+});
 
 export async function generateMetadata({
   params,
@@ -13,47 +25,35 @@ export async function generateMetadata({
   params: Promise<{ id: string }>;
 }): Promise<Metadata> {
   const { id } = await params;
-  try {
-    await connectDB();
-    const product = await Product.findById(id).lean();
-    if (!product) return { title: "Product | Tulsi Veda" };
-    return {
-      title: `${(product as any).name || (product as any).title} | Tulsi Veda`,
-      description: (product as any).description?.slice(0, 160),
-      openGraph: {
-        images: (product as any).galleryImages?.[0]
-          ? [getOptimizedImageUrl((product as any).galleryImages[0])]
-          : [],
-      },
-    };
-  } catch {
-    return { title: "Product | Tulsi Veda" };
-  }
+  const product = await getCachedProduct(id);
+  if (!product) return { title: "Product | Tulsi Veda" };
+  return {
+    title: `${product.name || product.title} | Tulsi Veda`,
+    description: product.description?.slice(0, 160),
+    openGraph: {
+      images: product.galleryImages?.[0]
+        ? [getOptimizedImageUrl(product.galleryImages[0], { width: 750 })]
+        : [],
+    },
+  };
 }
 
 export const page = async ({ params }: { params: Promise<{ id: string }> }) => {
   const { id } = await params;
-
-  let initialProduct: any = null;
-  try {
-    await connectDB();
-    const doc = await Product.findById(id).lean();
-    if (doc) {
-      initialProduct = JSON.parse(JSON.stringify(doc));
-    }
-  } catch (err) {
-    console.error("Server product fetch error:", err);
-  }
+  const initialProduct = await getCachedProduct(id);
 
   if (!initialProduct) {
     return notFound();
   }
 
-  const heroImage = getOptimizedImageUrl(initialProduct.galleryImages?.[0], { width: 1000 });
+  const heroImage = getOptimizedImageUrl(initialProduct.galleryImages?.[0], {
+    width: 750,
+    quality: "auto:good",
+  });
 
   return (
     <>
-      {/* High-priority Preload tag directly in head for instant 0ms image fetch */}
+      {/* Preload exact hero image URL for instant LCP */}
       <link rel="preload" as="image" href={heroImage} fetchPriority="high" />
       <SingleProduct id={id} initialProduct={initialProduct} />
     </>
@@ -61,4 +61,3 @@ export const page = async ({ params }: { params: Promise<{ id: string }> }) => {
 };
 
 export default page;
-
