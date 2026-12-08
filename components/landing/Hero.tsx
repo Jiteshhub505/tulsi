@@ -7,6 +7,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { ChevronLeft, ChevronRight, ArrowRight } from "lucide-react";
 import { useLanguage } from "@/context/language-context";
 import { trackButtonClick } from "@/lib/gtm";
+import hero6Desktop from "@/public/6heroweb.png";
 
 const slides = [
   {
@@ -41,7 +42,7 @@ const slides = [
   },
   {
     id: 6,
-    desktopImage: "/6heroweb.png",
+    desktopImage: hero6Desktop,
     mobileImage: "/tul-mob6.webp",
     alt: "Natural Health & Vitality",
   },
@@ -196,8 +197,8 @@ export default function Hero() {
         </motion.div>
       </AnimatePresence>
 
-      {/* Manual Slide Navigation Arrows */}
-      <div className="absolute inset-0 flex items-center justify-between px-3 md:px-6 pointer-events-none z-20">
+      {/* Manual Slide Navigation Arrows (hidden on mobile; swipe works) */}
+      <div className="absolute inset-0 hidden md:flex items-center justify-between px-3 md:px-6 pointer-events-none z-20">
         <button
           onClick={() => {
             trackButtonClick({

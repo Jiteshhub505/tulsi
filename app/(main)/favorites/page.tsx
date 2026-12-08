@@ -124,9 +124,6 @@ export default function FavoritesPage() {
 
                     {/* Product Info */}
                     <div className="flex flex-col flex-1 p-5">
-                      <span className="text-[10px] font-bold text-emerald-600 uppercase tracking-wider mb-1.5">
-                        {product.category}
-                      </span>
                       <h3 className="font-semibold text-slate-900 text-sm group-hover:text-emerald-700 transition-colors leading-snug line-clamp-2 mb-3 min-h-[2.5rem]">
                         {product.name}
                       </h3>

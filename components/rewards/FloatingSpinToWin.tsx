@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import dynamic from "next/dynamic";
-import { Sparkles, Gift } from "lucide-react";
+import { Gift } from "lucide-react";
 import axios from "axios";
 import { trackSpinWheel } from "@/lib/gtm";
 
@@ -62,34 +62,26 @@ export default function FloatingSpinToWin() {
 
   return (
     <>
-      {/* Floating Bottom Right Circular Button (Only if not yet spun) */}
+      {/* Floating Center-Left Small Gift Button (Only if not yet spun) */}
       {!hasSpun && (
         <aside
           aria-label="Spin and Win promotion"
-          className="fixed bottom-6 right-6 z-40 animate-in fade-in slide-in-from-bottom-4 duration-500"
+          className="fixed left-3 top-1/2 -translate-y-1/2 z-40"
         >
-          <button
-            type="button"
-            onClick={() => {
-              trackSpinWheel({ action: "open" });
-              setModalOpen(true);
-            }}
-            className="group relative flex flex-col items-center justify-center size-20 sm:size-22 rounded-full bg-gradient-to-tr from-emerald-900 via-emerald-800 to-emerald-700 hover:from-emerald-800 hover:to-emerald-600 text-white shadow-[0_10px_30px_rgba(6,95,70,0.45)] border-3 border-amber-400/90 transition-all duration-300 hover:scale-110 active:scale-95 cursor-pointer select-none"
-          >
-            {/* Subtle Rotating Pulse Glow */}
-            <div className="absolute inset-0 rounded-full border border-amber-400/50 animate-ping opacity-20 pointer-events-none" />
-
-            {/* Gift Icon with playful animation */}
-            <div className="relative mb-0.5 transform group-hover:scale-110 group-hover:-rotate-12 transition-transform duration-300">
-              <Gift className="size-6 text-amber-400 fill-amber-400/20 stroke-[2.5]" />
-              <Sparkles className="absolute -top-1.5 -right-2 size-3 text-amber-300 fill-amber-300 animate-pulse" />
-            </div>
-
-            {/* Text: Spin and win */}
-            <span className="text-[10px] sm:text-[11px] font-black uppercase tracking-tight text-amber-300 leading-tight text-center px-1">
-              Spin and win
-            </span>
-          </button>
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => {
+                trackSpinWheel({ action: "open" });
+                setModalOpen(true);
+              }}
+              title="Spin & Win"
+              className="group flex items-center justify-center w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-white hover:bg-emerald-50 shadow-[0_6px_20px_rgba(0,0,0,0.16)] border border-emerald-200 transition-all duration-200 hover:scale-105 active:scale-95 cursor-pointer select-none"
+            >
+              <Gift className="w-5 h-5 text-emerald-700 stroke-[2.2] group-hover:rotate-[-8deg] transition-transform" />
+            </button>
+            <span className="pointer-events-none absolute top-0 right-0 w-3 h-3 rounded-full bg-amber-400 ring-2 ring-white" />
+          </div>
         </aside>
       )}
 

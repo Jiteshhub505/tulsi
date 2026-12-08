@@ -34,6 +34,7 @@ export type Order = {
   user_id: string;
   amount: number;
   order_status: string;
+  createdAt?: string | Date;
   shippingDetails?: {
     fullName: string;
     email: string;

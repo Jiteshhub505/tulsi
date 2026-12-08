@@ -464,13 +464,13 @@ function buildRatingList(fiveCount: number, fourCount: number, threeCount: numbe
 }
 
 const PRODUCT_RATINGS: Record<ProductKey, number[]> = {
-  veda_shakti: buildRatingList(29, 17, 4, 1), // 4.5
-  shilajit: buildRatingList(37, 11, 2, 2),    // 4.7
-  kidney: buildRatingList(22, 21, 7, 3),      // 4.3
-  piles: buildRatingList(25, 20, 5, 4),       // 4.4
-  iron_liver: buildRatingList(19, 22, 9, 5),  // 4.2
-  pain_oil: buildRatingList(33, 14, 3, 6),    // 4.6
-  general: buildRatingList(27, 18, 5, 7),     // 4.4
+  veda_shakti: buildRatingList(198, 117, 27, 1), // 342 reviews, avg 4.5
+  shilajit: buildRatingList(309, 92, 17, 2),     // 418 reviews, avg 4.7
+  kidney: buildRatingList(104, 100, 33, 3),      // 237 reviews, avg 4.3
+  piles: buildRatingList(145, 115, 29, 4),       // 289 reviews, avg 4.4
+  iron_liver: buildRatingList(81, 95, 38, 5),    // 214 reviews, avg 4.2
+  pain_oil: buildRatingList(248, 106, 22, 6),    // 376 reviews, avg 4.6
+  general: buildRatingList(140, 98, 26, 7),      // 264 reviews, avg 4.4
 };
 
 function buildCriteria(rating: number, idx: number) {
@@ -529,13 +529,18 @@ async function seed() {
     const product = products[pIdx];
     const key = detectProductKey(product.name || product.title || "");
     const comments = PRODUCT_COMMENTS[key];
+    const productRatings = PRODUCT_RATINGS[key];
 
-    const docs = comments.map((comment, idx) => {
-      // Rotate reviewer order per product so every product doesn't start with the exact same name
-      const reviewer = INDIAN_REVIEWERS[(idx + pIdx * 7) % INDIAN_REVIEWERS.length];
-      const productRatings = PRODUCT_RATINGS[key];
-      const rating = productRatings[idx % productRatings.length];
-      const daysAgo = idx * 3 + ((pIdx + idx) % 4) + 1;
+    const docs = productRatings.map((rating, idx) => {
+      // Rotate reviewer and comment pairing so 200-400+ reviews feel varied
+      const reviewer =
+        INDIAN_REVIEWERS[
+          (idx * 7 + pIdx * 13 + Math.floor(idx / comments.length) * 3) %
+            INDIAN_REVIEWERS.length
+        ];
+      const comment =
+        comments[(idx + Math.floor(idx / comments.length) * 11) % comments.length];
+      const daysAgo = Math.floor((idx * 365) / productRatings.length) + 1;
       const createdDate = new Date();
       createdDate.setDate(createdDate.getDate() - daysAgo);
 

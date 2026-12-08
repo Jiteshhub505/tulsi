@@ -179,10 +179,6 @@ export default function Products({ initialProducts = [] }: ProductsProps) {
 
                 {/* Product Info */}
                 <div className="flex flex-col flex-1 p-3 sm:p-5 lg:p-6">
-                  <span className="text-[10px] sm:text-xs font-bold text-emerald-700 uppercase tracking-wider mb-1.5">
-                    {t(product.category)}
-                  </span>
-
                   <h3 className="font-bold text-slate-900 text-xs sm:text-base lg:text-xl 2xl:text-2xl group-hover:text-emerald-700 transition-colors leading-snug line-clamp-2 mb-2 sm:mb-3 min-h-[2.2rem] sm:min-h-[2.8rem]">
                     {translateText(product.name, (product as any).nameHi)}
                   </h3>

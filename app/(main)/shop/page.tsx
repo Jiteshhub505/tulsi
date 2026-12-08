@@ -204,10 +204,6 @@ function ProductCard({ product }: { product: Product }) {
 
       {/* Info */}
       <div className="flex flex-col flex-1 p-4 sm:p-5 2xl:p-6 bg-white">
-        <span className={`text-[11px] sm:text-xs font-bold uppercase tracking-wider mb-2 ${catConfig.color}`}>
-          {t(catConfig.labelKey)}
-        </span>
-
         <h3 className="font-bold text-stone-800 text-base sm:text-lg 2xl:text-xl group-hover:text-emerald-700 transition-colors leading-snug line-clamp-2 mb-2.5 min-h-[2.5rem] sm:min-h-[2.8rem]">
           {translateText(product.name, (product as any).nameHi)}
         </h3>
@@ -389,54 +385,6 @@ function ShopPageContent() {
   // ─── Sidebar content ─────────────────────────────────────────────
   const SidebarContent = () => (
     <div className="space-y-6">
-      {/* Category Filter */}
-      <div>
-        <h3 className="text-sm font-bold text-stone-900 mb-3 flex items-center gap-2">
-          <div className="w-1 h-5 bg-emerald-600 rounded-full" />
-          {t("By Categories")}
-        </h3>
-        <div className="space-y-1">
-          {allCategories.map((cat) => {
-            const config = CATEGORY_CONFIG[cat] ?? CATEGORY_CONFIG["Digestion"];
-            const isActive = selectedCategory === cat;
-            const count =
-              cat === "All"
-                ? products.length
-                : products.filter((p) => p.category === cat).length;
-            return (
-              <button
-                key={cat}
-                onClick={() => {
-                  trackNavigationClick({
-                    menu_name: "shop_sidebar_categories",
-                    item_name: cat,
-                    link_url: `/shop?category=${encodeURIComponent(cat)}`,
-                    location: "shop_sidebar",
-                  });
-                  setSelectedCategory(cat);
-                  setSidebarOpen(false);
-                }}
-                className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm font-medium transition-all cursor-pointer ${isActive
-                    ? "bg-emerald-700 text-white"
-                    : "text-stone-700 hover:bg-stone-100"
-                  }`}
-              >
-                <span className="flex items-center gap-2">
-                  {config.icon}
-                  {t(config.labelKey)}
-                </span>
-                <span className={`text-xs ${isActive ? "text-white/80" : "text-stone-400"}`}>
-                  {count}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Divider */}
-      <div className="h-px bg-stone-200" />
-
       {/* Price Range */}
       <div>
         <h3 className="text-sm font-bold text-stone-900 mb-3 flex items-center gap-2">

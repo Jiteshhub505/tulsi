@@ -1088,7 +1088,7 @@ export default function SingleProduct({
           <div className="flex items-center gap-2 text-xs text-stone-500 font-medium">
             <Link href="/" className="hover:text-emerald-800 transition-colors">{t("Home")}</Link>
             <span>/</span>
-            <Link href="/shop" className="hover:text-emerald-800 transition-colors uppercase">{t(product.category)}</Link>
+            <Link href="/shop" className="hover:text-emerald-800 transition-colors">{t("Shop")}</Link>
             <span>/</span>
             <span className="text-stone-900 font-bold truncate max-w-[200px] sm:max-w-none">
               {translateText(product.name, product.nameHi)}
@@ -1178,7 +1178,7 @@ export default function SingleProduct({
           {/* Right Column: Buying Controls, Highlights & Pricing (6 cols) */}
           <div className="lg:col-span-6 space-y-5">
             
-            {/* Rating Badge & Category Tag */}
+            {/* Rating Badge */}
             <div className="flex items-center gap-2.5 flex-wrap">
               <a
                 href="#reviews"
@@ -1187,9 +1187,6 @@ export default function SingleProduct({
                 <span className="w-2 h-2 rounded-full bg-emerald-600 animate-ping inline-block" />
                 <Star size={13} className="fill-amber-400 text-amber-400" /> {Number(rating).toFixed(1)} ({reviewCount.toLocaleString()} {t("Customer Reviews")})
               </a>
-              <span className="text-xs font-bold uppercase tracking-wider text-emerald-800 bg-emerald-100/70 px-3 py-1 rounded-full">
-                {t(product.category)}
-              </span>
             </div>
 
             {/* Product Title & Subtitle */}
@@ -1982,24 +1979,19 @@ export default function SingleProduct({
 
 
       {/* ---------------- 16. STICKY MOBILE BOTTOM BAR (HIGH CONVERTING) ---------------- */}
-      <div className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-stone-200 p-3 shadow-2xl flex items-center justify-between gap-3">
-        <div>
-          <div className="text-xs text-stone-500 font-bold uppercase">{selectedPack === 1 ? "2-Pack" : "1-Pack"}</div>
-          <div className="text-base font-black text-stone-950">₹{currentPack.price.toLocaleString()}</div>
-        </div>
-
-        <div className="flex gap-2 flex-1 justify-end">
+      <div className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-stone-200 p-3 shadow-2xl">
+        <div className="grid grid-cols-2 gap-3 w-full">
           <button
             disabled={isAdding}
             onClick={handleAddToBag}
-            className="bg-stone-900 text-white text-xs font-bold px-3.5 py-2.5 rounded-xl uppercase active:scale-95 transition"
+            className="w-full bg-stone-900 hover:bg-stone-800 text-white text-sm font-extrabold py-3.5 px-4 rounded-xl uppercase tracking-wide active:scale-95 transition cursor-pointer"
           >
-            {isAdding ? "..." : t("Cart")}
+            {isAdding ? "..." : t("Add to Cart")}
           </button>
           <button
             disabled={isAdding}
             onClick={handleBuyNow}
-            className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-black px-4 py-2.5 rounded-xl uppercase active:scale-95 shadow-md transition"
+            className="w-full bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-black py-3.5 px-4 rounded-xl uppercase tracking-wide active:scale-95 shadow-md transition cursor-pointer"
           >
             {t("Buy Now")}
           </button>

@@ -134,6 +134,7 @@ const Page = () => {
                 <TableRow>
                   <TableHead>Order ID</TableHead>
                   <TableHead>Customer</TableHead>
+                  <TableHead>Date</TableHead>
                   <TableHead>Amount</TableHead>
                   <TableHead>Payment Status</TableHead>
                   <TableHead>Fulfillment</TableHead>
@@ -145,6 +146,14 @@ const Page = () => {
                   const sr = order.shiprocket;
                   const isSynced = Boolean(sr?.orderId || sr?.shipmentId);
                   const hasAwb = Boolean(sr?.awbCode);
+                  const rawTimestamp =
+                    order.createdAt ||
+                    (order.order_id?.startsWith("local_")
+                      ? Number(order.order_id.split("_")[1])
+                      : null);
+                  const orderDate = rawTimestamp ? new Date(rawTimestamp) : null;
+                  const isValidDate =
+                    orderDate !== null && !Number.isNaN(orderDate.getTime());
 
                   return (
                     <TableRow key={order._id || order.id} className="hover:bg-slate-50/50 transition-colors">
@@ -157,6 +166,28 @@ const Page = () => {
                           <div className="text-xs text-stone-500 font-normal">
                             {order.shippingDetails.email}
                           </div>
+                        )}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        {isValidDate ? (
+                          <div className="space-y-0.5">
+                            <div className="text-xs font-semibold text-stone-800">
+                              {orderDate.toLocaleDateString("en-IN", {
+                                day: "2-digit",
+                                month: "short",
+                                year: "numeric",
+                              })}
+                            </div>
+                            <div className="text-[11px] text-stone-400">
+                              {orderDate.toLocaleTimeString("en-IN", {
+                                hour: "2-digit",
+                                minute: "2-digit",
+                                hour12: true,
+                              })}
+                            </div>
+                          </div>
+                        ) : (
+                          <span className="text-xs text-stone-400">—</span>
                         )}
                       </TableCell>
                       <TableCell className="font-bold text-emerald-800">
