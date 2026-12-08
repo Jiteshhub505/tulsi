@@ -3,11 +3,23 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Volume2, VolumeX } from "lucide-react";
 
-export default function AutoPlayVideoCard({ src }: { src: string }) {
+interface AutoPlayVideoCardProps {
+  src: string;
+  isMuted?: boolean;
+  onToggleMute?: () => void;
+}
+
+export default function AutoPlayVideoCard({
+  src,
+  isMuted: controlledMuted,
+  onToggleMute,
+}: AutoPlayVideoCardProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const [isMuted, setIsMuted] = useState(true);
+  const [internalMuted, setInternalMuted] = useState(true);
   const [shouldLoad, setShouldLoad] = useState(false);
+
+  const isMuted = controlledMuted !== undefined ? controlledMuted : internalMuted;
 
   // Lazy-load video only when scrolled near viewport so initial images load fast
   useEffect(() => {
@@ -31,27 +43,35 @@ export default function AutoPlayVideoCard({ src }: { src: string }) {
     return () => observer.disconnect();
   }, []);
 
-  const toggleMute = () => {
-    const nextMuted = !isMuted;
-    setIsMuted(nextMuted);
+  // Sync muted state with the DOM video element
+  useEffect(() => {
     if (videoRef.current) {
-      videoRef.current.muted = nextMuted;
-      if (!nextMuted) {
+      videoRef.current.muted = isMuted;
+      if (!isMuted) {
+        videoRef.current.currentTime = 0;
         videoRef.current.play().catch(() => {});
       }
+    }
+  }, [isMuted]);
+
+  const handleToggle = () => {
+    if (onToggleMute) {
+      onToggleMute();
+    } else {
+      setInternalMuted((prev) => !prev);
     }
   };
 
   return (
     <div
       ref={containerRef}
-      onClick={toggleMute}
+      onClick={handleToggle}
       role="button"
       tabIndex={0}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
-          toggleMute();
+          handleToggle();
         }
       }}
       aria-label={isMuted ? "Unmute video" : "Mute video"}

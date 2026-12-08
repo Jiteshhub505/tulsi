@@ -7,43 +7,54 @@ import { motion, AnimatePresence } from "framer-motion";
 import { ChevronLeft, ChevronRight, ArrowRight } from "lucide-react";
 import { useLanguage } from "@/context/language-context";
 import { trackButtonClick } from "@/lib/gtm";
+import hero1Desktop from "@/public/1heroweb.png";
+import hero2Desktop from "@/public/2heroweb.png";
+import hero3Desktop from "@/public/3heroweb.png";
+import hero4Desktop from "@/public/4heroweb.png";
+import hero5Desktop from "@/public/5heroweb.png";
 import hero6Desktop from "@/public/6heroweb.png";
+import hero1Mobile from "@/public/tul-mob1.webp";
+import hero2Mobile from "@/public/tul-mob2.webp";
+import hero3Mobile from "@/public/tul-mob3.webp";
+import hero4Mobile from "@/public/tul-mob4.webp";
+import hero5Mobile from "@/public/tul-mob5.webp";
+import hero6Mobile from "@/public/tul-mob6.webp";
 
 const slides = [
   {
     id: 1,
-    desktopImage: "/1heroweb.png",
-    mobileImage: "/tul-mob1.webp",
+    desktopImage: hero1Desktop,
+    mobileImage: hero1Mobile,
     alt: "Piles Care - Relief, Comfort, Freedom",
   },
   {
     id: 2,
-    desktopImage: "/2heroweb.png",
-    mobileImage: "/tul-mob2.webp",
+    desktopImage: hero2Desktop,
+    mobileImage: hero2Mobile,
     alt: "Pure Shilajit - Vitality and Vigor",
   },
   {
     id: 3,
-    desktopImage: "/3heroweb.png",
-    mobileImage: "/tul-mob3.webp",
+    desktopImage: hero3Desktop,
+    mobileImage: hero3Mobile,
     alt: "Veda Shakti - Natural Power, Stronger You",
   },
   {
     id: 4,
-    desktopImage: "/4heroweb.png",
-    mobileImage: "/tul-mob4.webp",
+    desktopImage: hero4Desktop,
+    mobileImage: hero4Mobile,
     alt: "Tulsi Veda Premium Wellness",
   },
   {
     id: 5,
-    desktopImage: "/5heroweb.png",
-    mobileImage: "/tul-mob5.webp",
+    desktopImage: hero5Desktop,
+    mobileImage: hero5Mobile,
     alt: "Pure Ayurvedic Formulations",
   },
   {
     id: 6,
     desktopImage: hero6Desktop,
-    mobileImage: "/tul-mob6.webp",
+    mobileImage: hero6Mobile,
     alt: "Natural Health & Vitality",
   },
 ];

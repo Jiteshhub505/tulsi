@@ -46,7 +46,7 @@ import { isFavorite, toggleFavorite } from "@/lib/favorites";
 import { useLanguage } from "@/context/language-context";
 import SingleProductSkeleton from "./SingleProductSkeleton";
 import ProductReviews from "./ProductReviews";
-import AutoPlayVideoCard from "./AutoPlayVideoCard";
+import VideoReviewsCarousel from "./VideoReviewsCarousel";
 import {
   trackViewItem,
   trackAddToCart,
@@ -856,6 +856,8 @@ export default function SingleProduct({
   const [activeImage, setActiveImage] = useState<string>(
     initialProduct?.galleryImages?.[0] || ""
   );
+  const [touchStartX, setTouchStartX] = useState<number | null>(null);
+  const [touchEndX, setTouchEndX] = useState<number | null>(null);
   const [quantity, setQuantity] = useState(1);
   const [isExpanded, setIsExpanded] = useState(false);
   const [isZoomed, setIsZoomed] = useState(false);
@@ -1132,47 +1134,107 @@ export default function SingleProduct({
               })}
             </div>
 
-            {/* Main Product Display Card with Badges & Stamps */}
-            <div
-              onClick={() => setIsZoomed(true)}
-              className="relative w-full aspect-square bg-white rounded-3xl border border-stone-200/90 shadow-sm overflow-hidden flex items-center justify-center group cursor-zoom-in"
-            >
-              {/* Top Left Discount Percent Badge */}
-              {discountPercent > 0 && (
-                <span className="absolute top-4 left-4 z-10 bg-emerald-800 text-white text-xs font-bold px-3 py-1.5 rounded-lg shadow-sm">
-                  {discountPercent}% {t("OFF")}
-                </span>
-              )}
+            {/* Main Product Display Card with Badges, Stamps & Mobile Finger Swipe */}
+            {(() => {
+              const galleryList: string[] =
+                product.galleryImages.length > 0
+                  ? product.galleryImages
+                  : [selectedImage];
+              const currentImg = activeImage || galleryList[0];
+              const currentImgIdx = Math.max(0, galleryList.indexOf(currentImg));
 
-              {/* Top Right 100% Purity Gold Circular Seal */}
-              <div className="absolute top-4 right-4 z-10 bg-gradient-to-br from-amber-100 via-amber-200 to-amber-300 border-2 border-amber-400/80 rounded-full p-2 w-16 h-16 flex flex-col items-center justify-center text-center shadow-md">
-                <span className="text-[9px] font-black uppercase text-amber-950 leading-tight">100% Pure</span>
-                <span className="text-[8px] font-bold text-amber-900 tracking-tighter">AYURVEDA</span>
-              </div>
+              const handleImgTouchStart = (e: React.TouchEvent) => {
+                setTouchEndX(null);
+                setTouchStartX(e.targetTouches[0].clientX);
+              };
 
-              {/* Instant 0ms Layered Image Stack */}
-              {(product.galleryImages.length > 0 ? product.galleryImages : [selectedImage]).map((img: string, idx: number) => {
-                const isCurrent = (activeImage || selectedImage) === img || (!activeImage && idx === 0);
-                return (
-                  <div
-                    key={idx}
-                    className={`absolute inset-0 w-full h-full transition-opacity duration-200 ${
-                      isCurrent ? "opacity-100 z-1" : "opacity-0 z-0 pointer-events-none"
-                    }`}
-                  >
-                    <Image
-                      src={getOptimizedImageUrl(img, { width: 750, quality: "auto:good" })}
-                      alt={`${translateText(product.name, product.nameHi)} - view ${idx + 1}`}
-                      fill
-                      priority={idx === 0}
-                      unoptimized={img.includes("res.cloudinary.com")}
-                      sizes="(max-width: 768px) 100vw, 50vw"
-                      className="object-cover transition-transform duration-500 group-hover:scale-105"
-                    />
+              const handleImgTouchMove = (e: React.TouchEvent) => {
+                setTouchEndX(e.targetTouches[0].clientX);
+              };
+
+              const handleImgTouchEnd = () => {
+                if (touchStartX === null || touchEndX === null || galleryList.length <= 1) {
+                  return;
+                }
+                const diff = touchStartX - touchEndX;
+                if (diff > 40) {
+                  const nextIdx = (currentImgIdx + 1) % galleryList.length;
+                  setActiveImage(galleryList[nextIdx]);
+                } else if (diff < -40) {
+                  const prevIdx =
+                    (currentImgIdx - 1 + galleryList.length) % galleryList.length;
+                  setActiveImage(galleryList[prevIdx]);
+                }
+              };
+
+              return (
+                <div
+                  onClick={() => setIsZoomed(true)}
+                  onTouchStart={handleImgTouchStart}
+                  onTouchMove={handleImgTouchMove}
+                  onTouchEnd={handleImgTouchEnd}
+                  className="relative w-full aspect-square bg-white rounded-3xl border border-stone-200/90 shadow-sm overflow-hidden flex items-center justify-center group cursor-zoom-in touch-pan-y"
+                >
+                  {/* Top Left Discount Percent Badge */}
+                  {discountPercent > 0 && (
+                    <span className="absolute top-4 left-4 z-10 bg-emerald-800 text-white text-xs font-bold px-3 py-1.5 rounded-lg shadow-sm">
+                      {discountPercent}% {t("OFF")}
+                    </span>
+                  )}
+
+                  {/* Top Right 100% Purity Gold Circular Seal */}
+                  <div className="absolute top-4 right-4 z-10 bg-gradient-to-br from-amber-100 via-amber-200 to-amber-300 border-2 border-amber-400/80 rounded-full p-2 w-16 h-16 flex flex-col items-center justify-center text-center shadow-md">
+                    <span className="text-[9px] font-black uppercase text-amber-950 leading-tight">100% Pure</span>
+                    <span className="text-[8px] font-bold text-amber-900 tracking-tighter">AYURVEDA</span>
                   </div>
-                );
-              })}
-            </div>
+
+                  {/* Instant 0ms Layered Image Stack */}
+                  {galleryList.map((img: string, idx: number) => {
+                    const isCurrent = currentImg === img || (!activeImage && idx === 0);
+                    return (
+                      <div
+                        key={idx}
+                        className={`absolute inset-0 w-full h-full transition-opacity duration-200 ${
+                          isCurrent ? "opacity-100 z-1" : "opacity-0 z-0 pointer-events-none"
+                        }`}
+                      >
+                        <Image
+                          src={getOptimizedImageUrl(img, { width: 750, quality: "auto:good" })}
+                          alt={`${translateText(product.name, product.nameHi)} - view ${idx + 1}`}
+                          fill
+                          priority={idx === 0}
+                          unoptimized={img.includes("res.cloudinary.com")}
+                          sizes="(max-width: 768px) 100vw, 50vw"
+                          className="object-cover transition-transform duration-500 group-hover:scale-105"
+                        />
+                      </div>
+                    );
+                  })}
+
+                  {/* Mobile Swipe Dots */}
+                  {galleryList.length > 1 && (
+                    <div className="md:hidden absolute bottom-3 left-1/2 -translate-x-1/2 z-10 flex items-center gap-1.5 bg-white/80 backdrop-blur-xs px-2.5 py-1 rounded-full shadow-2xs">
+                      {galleryList.map((img, idx) => (
+                        <button
+                          key={idx}
+                          type="button"
+                          aria-label={`View image ${idx + 1}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setActiveImage(img);
+                          }}
+                          className={`h-1.5 rounded-full transition-all ${
+                            idx === currentImgIdx
+                              ? "w-4 bg-emerald-700"
+                              : "w-1.5 bg-stone-400/60"
+                          }`}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
           </div>
 
           {/* Right Column: Buying Controls, Highlights & Pricing (6 cols) */}
@@ -1704,23 +1766,11 @@ export default function SingleProduct({
         if (productVideos.length === 0) return null;
 
         return (
-          <section className="py-10 px-4 sm:px-6 max-w-7xl mx-auto">
+          <section className="py-10 px-4 sm:px-6 max-w-7xl mx-auto overflow-hidden">
             <h2 className="text-2xl sm:text-3xl font-black text-center text-stone-950 tracking-tight mb-6">
               {t("Video Reviews")}
             </h2>
-            <div
-              className={`grid gap-6 justify-items-center ${
-                productVideos.length === 3
-                  ? "grid-cols-1 sm:grid-cols-3 max-w-5xl mx-auto"
-                  : "grid-cols-1 sm:grid-cols-2 max-w-2xl mx-auto"
-              }`}
-            >
-              {productVideos.map((src) => (
-                <div key={src} className="w-full max-w-[320px]">
-                  <AutoPlayVideoCard src={src} />
-                </div>
-              ))}
-            </div>
+            <VideoReviewsCarousel videos={productVideos} />
           </section>
         );
       })()}
