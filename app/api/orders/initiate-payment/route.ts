@@ -87,8 +87,15 @@ export const POST = async (req: Request) => {
     let coinDiscount = 0;
     if (coinsToUse > 0 && phone) {
       const cleanPhone = phone.replace(/\D/g, "").slice(-10);
-      const wallet = await (await import("@/db/models")).CoinWallet.findOne({ phone: cleanPhone });
-      if (wallet && wallet.balance >= coinsToUse) {
+      const { CoinWallet, Order } = await import("@/db/models");
+      const [wallet, priorOrders] = await Promise.all([
+        CoinWallet.findOne({ phone: cleanPhone }),
+        Order.countDocuments({
+          "shippingDetails.phone": new RegExp(cleanPhone + "$"),
+          order_status: { $in: ["created", "paid"] },
+        }),
+      ]);
+      if (priorOrders >= 1 && wallet && wallet.balance >= coinsToUse) {
         coinDiscount = Math.min(coinsToUse, Math.floor(subtotalAfterCoupon * 0.5));
       }
     }

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import connectDB from "@/db/mongoose";
-import { CoinWallet } from "@/db/models";
+import { CoinWallet, Order } from "@/db/models";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +20,14 @@ export async function GET(req: Request) {
 
     const cleanPhone = phone.replace(/\D/g, "").slice(-10);
 
-    const wallet = await CoinWallet.findOne({ phone: cleanPhone }).lean();
+    const [wallet, priorOrdersCount] = await Promise.all([
+      CoinWallet.findOne({ phone: cleanPhone }).lean(),
+      Order.countDocuments({
+        "shippingDetails.phone": new RegExp(cleanPhone + "$"),
+        order_status: { $in: ["created", "paid"] },
+      }),
+    ]);
+    const canUseCoins = priorOrdersCount >= 1;
 
     if (!wallet) {
       return NextResponse.json({
@@ -32,6 +39,8 @@ export async function GET(req: Request) {
           totalEarned: 0,
           totalSpent: 0,
           isPhoneVerified: false,
+          canUseCoins,
+          priorOrdersCount,
           history: [],
         },
       });
@@ -48,6 +57,8 @@ export async function GET(req: Request) {
         isPhoneVerified: (wallet as any).isPhoneVerified || false,
         hasSpunWheel: (wallet as any).hasSpunWheel || false,
         spinWonAmount: (wallet as any).spinWonAmount || 0,
+        canUseCoins,
+        priorOrdersCount,
         history: (wallet as any).history || [],
       },
     });

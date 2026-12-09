@@ -61,6 +61,7 @@ export const CartItems = ({ loading, products, setProducts }: PropType) => {
     balance: number;
     isPhoneVerified: boolean;
     totalEarned: number;
+    canUseCoins?: boolean;
   } | null>(null);
   const [useCoins, setUseCoins] = useState(false);
 
@@ -137,24 +138,17 @@ export const CartItems = ({ loading, products, setProducts }: PropType) => {
     : 0;
   const subtotalAfterCoupon = subtotal - couponDiscount;
 
-  const maxCoinsApplicable = Math.min(
-    userWallet?.balance || 0,
-    Math.floor(subtotalAfterCoupon * 0.5)
-  );
-  const coinDiscount = useCoins ? maxCoinsApplicable : 0;
+  const canRedeemCoins = Boolean(userWallet?.canUseCoins);
+  const maxCoinsApplicable = canRedeemCoins
+    ? Math.min(userWallet?.balance || 0, Math.floor(subtotalAfterCoupon * 0.5))
+    : 0;
+  const coinDiscount = useCoins && canRedeemCoins ? maxCoinsApplicable : 0;
   const shippingFee = paymentMethod === "cod" ? 50 : 0;
   const finalTotal = Math.max(1, subtotalAfterCoupon - coinDiscount + shippingFee);
   const cashbackCoinsEarned = Math.round(finalTotal * 0.05);
 
   const handleProceedToCheckout = () => {
     trackBeginCheckout(products, total);
-    const savedPhone = typeof window !== "undefined" ? localStorage.getItem("tulsi_user_phone") : null;
-    const cleanPhone = savedPhone?.replace(/\D/g, "").slice(-10) || "";
-    if (cleanPhone.length !== 10) {
-      toast.error("Please verify your mobile number to checkout");
-      setLoginModalOpen(true);
-      return;
-    }
     setIsCheckingOut(true);
   };
 
@@ -167,8 +161,10 @@ export const CartItems = ({ loading, products, setProducts }: PropType) => {
     }
     if (wallet) {
       setUserWallet(wallet);
-      if (wallet.balance > 0) {
+      if (wallet.balance > 0 && wallet.canUseCoins) {
         setUseCoins(true);
+      } else {
+        setUseCoins(false);
       }
     }
     setIsCheckingOut(true);
@@ -188,13 +184,7 @@ export const CartItems = ({ loading, products, setProducts }: PropType) => {
         hasTrackedBeginCheckout.current = true;
         trackBeginCheckout(products, total);
       }
-      const savedPhone = typeof window !== "undefined" ? localStorage.getItem("tulsi_user_phone") : null;
-      const cleanPhone = savedPhone?.replace(/\D/g, "").slice(-10) || "";
-      if (cleanPhone.length !== 10) {
-        setLoginModalOpen(true);
-      } else {
-        setIsCheckingOut(true);
-      }
+      setIsCheckingOut(true);
     }
   }, [searchParams, products, total]);
 
@@ -226,8 +216,10 @@ export const CartItems = ({ loading, products, setProducts }: PropType) => {
         if (e.detail.phone) {
           setShippingDetails((prev) => ({ ...prev, phone: prev.phone || e.detail.phone }));
         }
-        if (e.detail.balance > 0) {
+        if (e.detail.balance > 0 && e.detail.canUseCoins) {
           setUseCoins(true);
+        } else {
+          setUseCoins(false);
         }
       }
     };
@@ -283,8 +275,10 @@ export const CartItems = ({ loading, products, setProducts }: PropType) => {
         .then((walletRes) => {
           if (walletRes.data?.success && walletRes.data.wallet) {
             setUserWallet(walletRes.data.wallet);
-            if (walletRes.data.wallet.balance > 0) {
+            if (walletRes.data.wallet.balance > 0 && walletRes.data.wallet.canUseCoins) {
               setUseCoins(true);
+            } else {
+              setUseCoins(false);
             }
           }
         })
@@ -707,45 +701,6 @@ export const CartItems = ({ loading, products, setProducts }: PropType) => {
                 )}
               </div>
 
-              {/* Phone number field with 1-Click auto-fill assistant */}
-              <div className="p-4 rounded-xl bg-gradient-to-r from-emerald-50/70 to-teal-50/40 border border-emerald-200/80 space-y-2">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-bold text-emerald-950 flex items-center gap-1.5">
-                    <span>Mobile Number</span>
-                    <button
-                      type="button"
-                      onClick={() => handlePhoneChange(shippingDetails.phone)}
-                      className="text-[10px] font-bold text-emerald-800 bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 px-2.5 py-0.5 rounded-full cursor-pointer transition flex items-center gap-1"
-                    >
-                      ⚡ Instant 1-Click Auto-Fill
-                    </button>
-                  </label>
-                  {fetchingAddress && (
-                    <span className="text-xs text-emerald-800 flex items-center gap-1 font-medium">
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" /> Looking up saved address...
-                    </span>
-                  )}
-                </div>
-
-                <div className="relative">
-                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-sm font-bold text-stone-500">
-                    +91
-                  </span>
-                  <input
-                    type="tel"
-                    required
-                    maxLength={10}
-                    placeholder="Enter 10-digit mobile number"
-                    value={shippingDetails.phone}
-                    onChange={(e) => handlePhoneChange(e.target.value)}
-                    className="w-full border border-emerald-300/80 bg-white rounded-xl pl-13 pr-4 py-3 text-sm font-semibold tracking-wider text-stone-900 focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20 focus:outline-hidden"
-                  />
-                </div>
-                <p className="text-[11px] text-stone-500">
-                  Enter your number to instantly pull your saved delivery address and details.
-                </p>
-              </div>
-
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
                 <div className="space-y-2">
                   <label className="text-xs font-semibold text-stone-700">Full Name</label>
@@ -759,6 +714,23 @@ export const CartItems = ({ loading, products, setProducts }: PropType) => {
                   />
                 </div>
                 <div className="space-y-2">
+                  <label className="text-xs font-semibold text-stone-700">Mobile Number</label>
+                  <div className="relative">
+                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-sm font-semibold text-stone-500">
+                      +91
+                    </span>
+                    <input
+                      type="tel"
+                      required
+                      maxLength={10}
+                      placeholder="10-digit mobile number"
+                      value={shippingDetails.phone}
+                      onChange={(e) => handlePhoneChange(e.target.value)}
+                      className="w-full border border-stone-300 rounded-xl pl-12 pr-4 py-3 text-sm focus:border-emerald-600 focus:outline-hidden"
+                    />
+                  </div>
+                </div>
+                <div className="sm:col-span-2 space-y-2">
                   <label className="text-xs font-semibold text-stone-700">Email Address</label>
                   <input
                     type="email"
@@ -923,22 +895,33 @@ export const CartItems = ({ loading, products, setProducts }: PropType) => {
                   </span>
                 </div>
 
-                <label className="flex items-center gap-3 p-3 bg-white border border-emerald-200 rounded-xl cursor-pointer hover:border-emerald-400 transition">
-                  <input
-                    type="checkbox"
-                    checked={useCoins}
-                    onChange={(e) => setUseCoins(e.target.checked)}
-                    className="w-4 h-4 accent-emerald-700 rounded cursor-pointer"
-                  />
-                  <div className="text-xs">
-                    <p className="font-bold text-stone-900">
-                      Redeem {maxCoinsApplicable} Coins (-₹{maxCoinsApplicable})
+                {canRedeemCoins ? (
+                  <label className="flex items-center gap-3 p-3 bg-white border border-emerald-200 rounded-xl cursor-pointer hover:border-emerald-400 transition">
+                    <input
+                      type="checkbox"
+                      checked={useCoins}
+                      onChange={(e) => setUseCoins(e.target.checked)}
+                      className="w-4 h-4 accent-emerald-700 rounded cursor-pointer"
+                    />
+                    <div className="text-xs">
+                      <p className="font-bold text-stone-900">
+                        Redeem {maxCoinsApplicable} Coins (-₹{maxCoinsApplicable})
+                      </p>
+                      <p className="text-[11px] text-emerald-700 font-medium">
+                        Applied instantly to this order
+                      </p>
+                    </div>
+                  </label>
+                ) : (
+                  <div className="p-3 bg-white/80 border border-emerald-200/80 rounded-xl text-xs">
+                    <p className="font-bold text-stone-800">
+                      Available from your 2nd order
                     </p>
-                    <p className="text-[11px] text-emerald-700 font-medium">
-                      Applied instantly to this order
+                    <p className="text-[11px] text-stone-500 mt-0.5">
+                      Login coins cannot be redeemed on your 1st order — they unlock automatically on your next order.
                     </p>
                   </div>
-                </label>
+                )}
               </div>
             )}
 

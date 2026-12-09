@@ -106,15 +106,22 @@ export const POST = async (req: Request) => {
     }
     const subtotalAfterCoupon = subtotal - discount;
 
-    // Apply Tulsi Coins (reuse single wallet lookup)
+    // Apply Tulsi Coins (only redeemable from 2nd order onwards)
     let coinDiscount = 0;
     let validatedCoinsUsed = 0;
     let wallet: any = null;
 
     if (cleanPhone) {
       const CoinWallet = (await import("@/db/models")).CoinWallet;
-      wallet = await CoinWallet.findOne({ phone: cleanPhone });
-      if (coinsToUse > 0 && wallet && wallet.balance >= coinsToUse) {
+      const [foundWallet, priorOrders] = await Promise.all([
+        CoinWallet.findOne({ phone: cleanPhone }),
+        Order.countDocuments({
+          "shippingDetails.phone": new RegExp(cleanPhone + "$"),
+          order_status: { $in: ["created", "paid"] },
+        }),
+      ]);
+      wallet = foundWallet;
+      if (priorOrders >= 1 && coinsToUse > 0 && wallet && wallet.balance >= coinsToUse) {
         coinDiscount = Math.min(coinsToUse, Math.floor(subtotalAfterCoupon * 0.5));
         validatedCoinsUsed = coinDiscount;
       }

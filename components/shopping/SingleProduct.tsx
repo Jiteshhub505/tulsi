@@ -1271,9 +1271,6 @@ export default function SingleProduct({
                         100
                     )
                   : discountPercent;
-              const upiDiscount = currentPack.price >= 1000 ? 50 : 25;
-              const upiPrice = Math.max(1, currentPack.price - upiDiscount);
-
               return (
                 <div className="bg-white border border-stone-200 rounded-2xl p-4 sm:p-5 space-y-3.5 shadow-2xs">
                   {/* Top Price Row */}
@@ -1354,11 +1351,11 @@ export default function SingleProduct({
                       </div>
 
                       <span className="text-xs sm:text-sm text-emerald-950 font-medium">
-                        {t("Buy as Low at")}{" "}
-                        <strong className="font-black text-stone-950">
-                          ₹{upiPrice.toLocaleString()}
+                        {t("Get")}{" "}
+                        <strong className="font-black text-emerald-800">
+                          {t("FREE Delivery")}
                         </strong>{" "}
-                        {t("with")}{" "}
+                        {t("on")}{" "}
                         <strong className="font-black text-stone-950">UPI</strong>
                       </span>
                     </div>

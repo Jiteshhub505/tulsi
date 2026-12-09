@@ -392,7 +392,7 @@ export default function UserSpecificAction() {
   const isCancelled = sr?.status === "CANCELLED" || tx?.order_status === "cancelled";
 
   return (
-    <div className="space-y-6 p-6 max-w-5xl mx-auto pb-16">
+    <div className="space-y-6 p-4 sm:p-6 max-w-5xl mx-auto pb-16">
       {/* ACTION ALERTS */}
       {actionMessage && (
         <div
@@ -462,20 +462,41 @@ export default function UserSpecificAction() {
       </Card>
 
       {/* ORDER OVERVIEW */}
-      {tx && (
-        <Card className="border-stone-200 shadow-sm">
-          <CardHeader className="bg-stone-50 border-b border-stone-150">
-            <CardTitle className="text-stone-850 flex items-center justify-between">
-              <span>Order Details</span>
-              <span className="text-xs font-mono font-normal text-stone-500">
-                Created: {tx.created_at ? format(new Date(tx.created_at), "PPp") : "Recent"}
-              </span>
-            </CardTitle>
-            <CardDescription>Details for order #{tx.order_id}</CardDescription>
-          </CardHeader>
+      {tx && (() => {
+        const rawOrderTs =
+          tx.created_at ||
+          (tx as any).createdAt ||
+          (tx.order_id?.startsWith("local_")
+            ? Number(tx.order_id.split("_")[1])
+            : null);
+        const orderDateObj = rawOrderTs ? new Date(rawOrderTs) : null;
+        const formattedOrderDateTime =
+          orderDateObj && !Number.isNaN(orderDateObj.getTime())
+            ? orderDateObj.toLocaleString("en-IN", {
+                day: "2-digit",
+                month: "short",
+                year: "numeric",
+                hour: "2-digit",
+                minute: "2-digit",
+                hour12: true,
+              })
+            : "Recent";
 
-          <CardContent className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 pt-6 min-w-0">
-            <Field label="Order ID" value={tx.order_id} mono />
+        return (
+          <Card className="border-stone-200 shadow-sm">
+            <CardHeader className="bg-stone-50 border-b border-stone-150">
+              <CardTitle className="text-stone-850 flex flex-wrap items-center justify-between gap-2">
+                <span>Order Details</span>
+                <span className="text-xs font-mono font-medium text-stone-600">
+                  {formattedOrderDateTime}
+                </span>
+              </CardTitle>
+              <CardDescription>Details for order #{tx.order_id}</CardDescription>
+            </CardHeader>
+
+            <CardContent className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-6 pt-6 min-w-0">
+              <Field label="Order ID" value={tx.order_id} mono />
+              <Field label="Date & Time" value={formattedOrderDateTime} />
             <Field
               label="Amount to Pay"
               value={formatCurrency(tx.amount, tx.currency)}
@@ -507,7 +528,8 @@ export default function UserSpecificAction() {
             )}
           </CardContent>
         </Card>
-      )}
+        );
+      })()}
 
       {/* SHIPROCKET FULFILLMENT & SHIPPING CONTROL CARD */}
       {tx && (

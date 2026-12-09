@@ -21,7 +21,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import axios from "axios";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Trash2 } from "lucide-react";
+import { Trash2, Truck, Loader2, AlertTriangle } from "lucide-react";
+import toast from "react-hot-toast";
 import { Order } from "../page";
 import { useAdminBasePath } from "@/lib/admin-path";
 
@@ -40,17 +41,61 @@ const Page = () => {
     failed: "bg-yellow-100 text-yellow-700 border-yellow-200",
   };
 
-  const handleDeleteOrder = async (orderId: string, e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (!confirm(`Are you sure you want to permanently delete order #${orderId}?`)) return;
+  const [syncingOrderId, setSyncingOrderId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{
+    orderId: string;
+    customerName: string;
+    step: 1 | 2;
+  } | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
+  const handlePushToShiprocket = async (orderId: string) => {
+    if (syncingOrderId) return;
+    setSyncingOrderId(orderId);
     try {
-      const res = await axios.delete(`/api/admin/orders/delete?orderId=${orderId}`);
-      if (res.data.success) {
-        setOrders((prev) => prev.filter((o) => o.order_id !== orderId));
+      const res = await axios.post("/api/admin/shiprocket/create-order", { orderId });
+      if (res.data?.success) {
+        toast.success("Order pushed to Shiprocket!");
+        setOrders((prev) =>
+          prev.map((o) =>
+            o.order_id === orderId
+              ? {
+                  ...o,
+                  shiprocket: res.data.shiprocket || {
+                    orderId: res.data.order_id,
+                    shipmentId: res.data.shipment_id,
+                    status: "NEW",
+                  },
+                }
+              : o
+          )
+        );
+      } else {
+        toast.error(res.data?.message || "Failed to push to Shiprocket");
       }
-    } catch (err) {
-      alert("Failed to delete order");
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || "Error pushing to Shiprocket");
+    } finally {
+      setSyncingOrderId(null);
+    }
+  };
+
+  const confirmDeleteOrder = async () => {
+    if (!deleteTarget || deleting) return;
+    setDeleting(true);
+    try {
+      const res = await axios.delete(`/api/admin/orders/delete?orderId=${deleteTarget.orderId}`);
+      if (res.data.success) {
+        setOrders((prev) => prev.filter((o) => o.order_id !== deleteTarget.orderId));
+        toast.success("Order deleted permanently");
+        setDeleteTarget(null);
+      } else {
+        toast.error(res.data?.message || "Failed to delete order");
+      }
+    } catch {
+      toast.error("Failed to delete order");
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -133,9 +178,8 @@ const Page = () => {
             <Table className="min-w-[720px]">
               <TableHeader>
                 <TableRow>
-                  <TableHead>Order ID</TableHead>
                   <TableHead>Customer</TableHead>
-                  <TableHead>Date</TableHead>
+                  <TableHead>Date & Time</TableHead>
                   <TableHead>Amount</TableHead>
                   <TableHead>Payment Status</TableHead>
                   <TableHead>Fulfillment</TableHead>
@@ -147,6 +191,7 @@ const Page = () => {
                   const sr = order.shiprocket;
                   const isSynced = Boolean(sr?.orderId || sr?.shipmentId);
                   const hasAwb = Boolean(sr?.awbCode);
+                  const customerName = order.shippingDetails?.fullName || "Customer";
                   const rawTimestamp =
                     order.createdAt ||
                     (order.order_id?.startsWith("local_")
@@ -158,10 +203,9 @@ const Page = () => {
 
                   return (
                     <TableRow key={order._id || order.id} className="hover:bg-slate-50/50 transition-colors">
-                      <TableCell className="font-semibold text-stone-905">{order.order_id}</TableCell>
                       <TableCell>
-                        <div className="font-semibold text-stone-850">
-                          {order.shippingDetails?.fullName || "Customer"}
+                        <div className="font-semibold text-stone-900">
+                          {customerName}
                         </div>
                         {order.shippingDetails?.email && (
                           <div className="text-xs text-stone-500 font-normal">
@@ -235,13 +279,41 @@ const Page = () => {
                       </TableCell>
                       <TableCell className="text-right">
                         <div className="flex items-center justify-end gap-2">
+                          {!isSynced && (
+                            <button
+                              type="button"
+                              disabled={syncingOrderId === order.order_id}
+                              onClick={() => handlePushToShiprocket(order.order_id)}
+                              className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white transition cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                            >
+                              {syncingOrderId === order.order_id ? (
+                                <Loader2 className="size-3.5 animate-spin" />
+                              ) : (
+                                <Truck className="size-3.5" />
+                              )}
+                              <span>
+                                {syncingOrderId === order.order_id
+                                  ? "Pushing..."
+                                  : "Push to Shiprocket"}
+                              </span>
+                            </button>
+                          )}
                           <Link href={`${adminBase}/orders/userspecific?userId=${order.user_id}&orderId=${order.order_id}`}>
-                            <button className="text-xs font-semibold px-3 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-800 transition cursor-pointer">
-                              Manage
+                            <button className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-800 transition cursor-pointer whitespace-nowrap">
+                              Show More
                             </button>
                           </Link>
                           <button
-                            onClick={(e) => handleDeleteOrder(order.order_id, e)}
+                            type="button"
+                            onClick={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              setDeleteTarget({
+                                orderId: order.order_id,
+                                customerName,
+                                step: 1,
+                              });
+                            }}
                             className="p-1.5 text-stone-400 hover:text-red-700 hover:bg-red-50 rounded-lg transition cursor-pointer"
                             title="Delete Order"
                           >
@@ -258,6 +330,68 @@ const Page = () => {
           )}
         </CardContent>
       </Card>
+
+      {/* 2-Step Order Delete Confirmation Modal */}
+      {deleteTarget && (
+        <div
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => !deleting && setDeleteTarget(null)}
+        >
+          <div
+            className="bg-white rounded-2xl border border-stone-200 shadow-2xl max-w-md w-full p-6 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-full bg-red-100 text-red-600 flex items-center justify-center shrink-0">
+                <AlertTriangle className="size-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-stone-900">
+                  {deleteTarget.step === 1
+                    ? "Delete this order?"
+                    : "Final Confirmation — Permanent Delete"}
+                </h3>
+                <p className="text-xs sm:text-sm text-stone-600 mt-1 leading-relaxed">
+                  {deleteTarget.step === 1
+                    ? `Are you sure you want to delete the order placed by ${deleteTarget.customerName}?`
+                    : `This will permanently remove order #${deleteTarget.orderId} from the database and cannot be undone. Are you 100% sure?`}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => setDeleteTarget(null)}
+                className="px-4 py-2 rounded-lg text-xs font-semibold border border-stone-200 text-stone-700 hover:bg-stone-100 cursor-pointer"
+              >
+                Cancel
+              </button>
+              {deleteTarget.step === 1 ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setDeleteTarget((prev) => (prev ? { ...prev, step: 2 } : null))
+                  }
+                  className="px-4 py-2 rounded-lg text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white cursor-pointer"
+                >
+                  Yes, Continue
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={deleting}
+                  onClick={confirmDeleteOrder}
+                  className="px-4 py-2 rounded-lg text-xs font-bold bg-red-600 hover:bg-red-700 text-white cursor-pointer disabled:opacity-60"
+                >
+                  {deleting ? "Deleting..." : "Confirm Permanent Delete"}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {totalPages > 1 && (
         <Pagination>

@@ -235,25 +235,48 @@ export default function Dashboard() {
             {orders.length === 0 ? (
               <p className="text-center py-4 text-muted-foreground">No recent orders found.</p>
             ) : (
-              orders.map((order) => (
-                <div key={order._id || order.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 sm:p-4 rounded-lg border hover:bg-slate-50 transition">
-                  <div className="space-y-1 min-w-0">
-                    <p className="font-semibold leading-none text-sm truncate">{order.order_id}</p>
-                    <p className="text-xs text-muted-foreground">Customer: {order.shippingDetails?.fullName || "Customer"}</p>
-                  </div>
-                  <div className="flex items-center justify-between sm:justify-end gap-4 sm:gap-6">
-                    <div className="text-left sm:text-right">
-                      <p className="font-medium text-sm">₹{Number(order.amount).toFixed(2)}</p>
-                      <Badge variant="secondary" className="text-[10px] uppercase">
-                        {order.order_status === "created" ? "Order Placed" : order.order_status}
-                      </Badge>
+              orders.map((order) => {
+                const rawTs =
+                  order.createdAt ||
+                  (order.order_id?.startsWith("local_")
+                    ? Number(order.order_id.split("_")[1])
+                    : null);
+                const d = rawTs ? new Date(rawTs) : null;
+                const formattedDate =
+                  d && !Number.isNaN(d.getTime())
+                    ? d.toLocaleString("en-IN", {
+                        day: "2-digit",
+                        month: "short",
+                        year: "numeric",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                        hour12: true,
+                      })
+                    : null;
+
+                return (
+                  <div key={order._id || order.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 sm:p-4 rounded-lg border hover:bg-slate-50 transition">
+                    <div className="space-y-1 min-w-0">
+                      <p className="font-semibold leading-none text-sm truncate">{order.order_id}</p>
+                      <p className="text-xs text-muted-foreground">
+                        Customer: {order.shippingDetails?.fullName || "Customer"}
+                        {formattedDate ? ` • ${formattedDate}` : ""}
+                      </p>
                     </div>
-                    <Link href={`${adminBase}/orders/userspecific?userId=${order.user_id}&orderId=${order.order_id}`}>
-                      <Button size="sm" variant="outline">Details</Button>
-                    </Link>
+                    <div className="flex items-center justify-between sm:justify-end gap-4 sm:gap-6">
+                      <div className="text-left sm:text-right">
+                        <p className="font-medium text-sm">₹{Number(order.amount).toFixed(2)}</p>
+                        <Badge variant="secondary" className="text-[10px] uppercase">
+                          {order.order_status === "created" ? "Order Placed" : order.order_status}
+                        </Badge>
+                      </div>
+                      <Link href={`${adminBase}/orders/userspecific?userId=${order.user_id}&orderId=${order.order_id}`}>
+                        <Button size="sm" variant="outline">Details</Button>
+                      </Link>
+                    </div>
                   </div>
-                </div>
-              ))
+                );
+              })
             )}
           </CardContent>
         </Card>
