@@ -203,8 +203,8 @@ function ProductCard({ product }: { product: Product }) {
       </div>
 
       {/* Info */}
-      <div className="flex flex-col flex-1 p-4 sm:p-5 2xl:p-6 bg-white">
-        <h3 className="font-bold text-stone-800 text-base sm:text-lg 2xl:text-xl group-hover:text-emerald-700 transition-colors leading-snug line-clamp-2 mb-2.5 min-h-[2.5rem] sm:min-h-[2.8rem]">
+      <div className="flex flex-col flex-1 p-3 sm:p-4 2xl:p-5 bg-white">
+        <h3 className="font-bold text-stone-800 text-sm sm:text-base 2xl:text-lg group-hover:text-emerald-700 transition-colors leading-snug line-clamp-2 mb-1.5">
           {translateText(product.name, (product as any).nameHi)}
         </h3>
 

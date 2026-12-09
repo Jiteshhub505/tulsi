@@ -95,9 +95,17 @@ export async function GET(req: NextRequest) {
 
     // Sort reviews
     if (sort === "highest") {
-      filteredReviews.sort((a: any, b: any) => b.rating - a.rating);
+      filteredReviews.sort(
+        (a: any, b: any) =>
+          b.rating - a.rating ||
+          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+      );
     } else if (sort === "lowest") {
-      filteredReviews.sort((a: any, b: any) => a.rating - b.rating);
+      filteredReviews.sort(
+        (a: any, b: any) =>
+          a.rating - b.rating ||
+          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+      );
     } else {
       // most recent
       filteredReviews.sort(

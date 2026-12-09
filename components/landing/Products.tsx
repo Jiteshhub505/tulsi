@@ -178,13 +178,13 @@ export default function Products({ initialProducts = [] }: ProductsProps) {
                 </div>
 
                 {/* Product Info */}
-                <div className="flex flex-col flex-1 p-3 sm:p-5 lg:p-6">
-                  <h3 className="font-bold text-slate-900 text-xs sm:text-base lg:text-xl 2xl:text-2xl group-hover:text-emerald-700 transition-colors leading-snug line-clamp-2 mb-2 sm:mb-3 min-h-[2.2rem] sm:min-h-[2.8rem]">
+                <div className="flex flex-col flex-1 p-2.5 sm:p-4 lg:p-5">
+                  <h3 className="font-bold text-slate-900 text-xs sm:text-base lg:text-lg 2xl:text-xl group-hover:text-emerald-700 transition-colors leading-snug line-clamp-2 mb-1.5 sm:mb-2">
                     {translateText(product.name, (product as any).nameHi)}
                   </h3>
 
                   {/* Pricing & CTA */}
-                  <div className="mt-auto pt-3 border-t border-gray-100 flex items-center justify-between gap-1.5">
+                  <div className="mt-auto pt-2 border-t border-gray-100 flex items-center justify-between gap-1.5">
                     <div className="flex flex-col">
                       <div className="flex items-baseline gap-1 sm:gap-2">
                         <span className="text-base sm:text-xl lg:text-2xl 2xl:text-3xl font-extrabold text-slate-900">

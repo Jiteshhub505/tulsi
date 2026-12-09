@@ -21,6 +21,12 @@ import {
 import { useState, useEffect } from "react";
 import Image from "next/image";
 import { useLanguage } from "@/context/language-context";
+import f1Img from "@/public/f1.webp";
+import f2Img from "@/public/f2.webp";
+import f3Img from "@/public/f3.webp";
+import f4Img from "@/public/f4.webp";
+import f5Img from "@/public/f5.webp";
+import f6Img from "@/public/f6.webp";
 
 interface Feature {
   headingKey: string;
@@ -29,12 +35,12 @@ interface Feature {
 }
 
 const CAROUSEL_IMAGES = [
-  "/f1.webp",
-  "/f2.webp",
-  "/f3.webp",
-  "/f4.webp",
-  "/f5.webp",
-  "/f6.webp",
+  f1Img,
+  f2Img,
+  f3Img,
+  f4Img,
+  f5Img,
+  f6Img,
 ];
 
 const defaultFeatures: Feature[] = [

@@ -7,12 +7,14 @@ interface AutoPlayVideoCardProps {
   src: string;
   isMuted?: boolean;
   onToggleMute?: () => void;
+  onAutoplayBlocked?: () => void;
 }
 
 export default function AutoPlayVideoCard({
   src,
   isMuted: controlledMuted,
   onToggleMute,
+  onAutoplayBlocked,
 }: AutoPlayVideoCardProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -43,16 +45,23 @@ export default function AutoPlayVideoCard({
     return () => observer.disconnect();
   }, []);
 
-  // Sync muted state with the DOM video element
+  // Sync muted state with the DOM video element, falling back to muted if browser blocks unmuted autoplay
   useEffect(() => {
-    if (videoRef.current) {
-      videoRef.current.muted = isMuted;
-      if (!isMuted) {
-        videoRef.current.currentTime = 0;
-        videoRef.current.play().catch(() => {});
-      }
+    const video = videoRef.current;
+    if (!video) return;
+
+    video.muted = isMuted;
+    if (!isMuted) {
+      video.play().catch(() => {
+        // Browser blocked unmuted autoplay before user gesture — keep playing muted
+        video.muted = true;
+        video.play().catch(() => {});
+        onAutoplayBlocked?.();
+      });
+    } else {
+      video.play().catch(() => {});
     }
-  }, [isMuted]);
+  }, [isMuted, shouldLoad, onAutoplayBlocked]);
 
   const handleToggle = () => {
     if (onToggleMute) {

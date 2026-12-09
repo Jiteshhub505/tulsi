@@ -141,11 +141,11 @@ export default function HeroFIlterProducts({ initialProducts = [] }: HeroFIlterP
                     )}
                   </div>
 
-                  <div className="flex flex-col flex-1 p-3 sm:p-5 lg:p-6">
-                    <h3 className="font-bold text-slate-900 text-xs sm:text-base lg:text-xl 2xl:text-2xl leading-snug line-clamp-2 mb-2 sm:mb-3 group-hover:text-emerald-700 transition-colors min-h-[2.2rem] sm:min-h-[2.8rem]">
+                  <div className="flex flex-col flex-1 p-2.5 sm:p-4 lg:p-5">
+                    <h3 className="font-bold text-slate-900 text-xs sm:text-base lg:text-lg 2xl:text-xl leading-snug line-clamp-2 mb-1.5 sm:mb-2 group-hover:text-emerald-700 transition-colors">
                       {translateText(product.name, (product as any).nameHi)}
                     </h3>
-                    <div className="mt-auto pt-3 border-t border-stone-100 flex items-center justify-between gap-1.5">
+                    <div className="mt-auto pt-2 border-t border-stone-100 flex items-center justify-between gap-1.5">
                       <div className="flex items-baseline gap-1 sm:gap-2">
                         <span className="text-base sm:text-xl lg:text-2xl 2xl:text-3xl font-extrabold text-stone-900">
                           ₹{displayPrice.toLocaleString()}

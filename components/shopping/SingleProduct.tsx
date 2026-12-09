@@ -1767,9 +1767,6 @@ export default function SingleProduct({
 
         return (
           <section className="py-10 px-4 sm:px-6 max-w-7xl mx-auto overflow-hidden">
-            <h2 className="text-2xl sm:text-3xl font-black text-center text-stone-950 tracking-tight mb-6">
-              {t("Video Reviews")}
-            </h2>
             <VideoReviewsCarousel videos={productVideos} />
           </section>
         );

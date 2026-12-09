@@ -1,19 +1,33 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import AutoPlayVideoCard from "./AutoPlayVideoCard";
 
 export default function VideoReviewsCarousel({ videos }: { videos: string[] }) {
+  const wrapperRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const [activeUnmutedSrc, setActiveUnmutedSrc] = useState<string | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
+  const [isInView, setIsInView] = useState(false);
+  const userMutedRef = useRef(false);
 
   const handleScroll = () => {
     const el = scrollRef.current;
     if (!el || videos.length <= 1) return;
     const itemWidth = el.scrollWidth / videos.length;
-    const idx = Math.round(el.scrollLeft / itemWidth);
-    setActiveIndex(Math.min(videos.length - 1, Math.max(0, idx)));
+    const idx = Math.min(
+      videos.length - 1,
+      Math.max(0, Math.round(el.scrollLeft / itemWidth))
+    );
+    setActiveIndex(idx);
+    if (
+      typeof window !== "undefined" &&
+      window.innerWidth < 768 &&
+      isInView &&
+      !userMutedRef.current
+    ) {
+      setActiveUnmutedSrc(videos[idx] || null);
+    }
   };
 
   const scrollToIndex = (idx: number) => {
@@ -22,7 +36,51 @@ export default function VideoReviewsCarousel({ videos }: { videos: string[] }) {
     const itemWidth = el.scrollWidth / videos.length;
     el.scrollTo({ left: idx * itemWidth, behavior: "smooth" });
     setActiveIndex(idx);
+    if (
+      typeof window !== "undefined" &&
+      window.innerWidth < 768 &&
+      isInView &&
+      !userMutedRef.current
+    ) {
+      setActiveUnmutedSrc(videos[idx] || null);
+    }
   };
+
+  // Auto-unmute ONE video when user scrolls to the video section, and mute when scrolled away
+  useEffect(() => {
+    const el = wrapperRef.current;
+    if (!el || typeof IntersectionObserver === "undefined" || videos.length === 0) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = Boolean(entries[0]?.isIntersecting);
+        setIsInView(visible);
+        if (visible) {
+          if (!userMutedRef.current) {
+            setActiveUnmutedSrc((prev) => prev || videos[0]);
+          }
+        } else {
+          setActiveUnmutedSrc(null);
+        }
+      },
+      { threshold: 0.35 }
+    );
+
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [videos]);
+
+  // If browser blocked unmuted autoplay on scroll, unlock on first pointer tap anywhere while in view
+  const handleAutoplayBlocked = useCallback(() => {
+    setActiveUnmutedSrc(null);
+    const unlock = () => {
+      if (isInView && !userMutedRef.current) {
+        setActiveUnmutedSrc(videos[activeIndex] || videos[0]);
+      }
+      window.removeEventListener("pointerdown", unlock);
+    };
+    window.addEventListener("pointerdown", unlock, { once: true });
+  }, [isInView, videos, activeIndex]);
 
   // Auto-rotate every 4 seconds on mobile unless user clicked a video to watch/unmute
   useEffect(() => {
@@ -45,7 +103,7 @@ export default function VideoReviewsCarousel({ videos }: { videos: string[] }) {
   }, [videos.length, activeUnmutedSrc]);
 
   return (
-    <div>
+    <div ref={wrapperRef}>
       {/* Mobile: Horizontal finger-swipeable carousel | Desktop: Clean grid */}
       <div
         ref={scrollRef}
@@ -64,8 +122,10 @@ export default function VideoReviewsCarousel({ videos }: { videos: string[] }) {
             <AutoPlayVideoCard
               src={src}
               isMuted={activeUnmutedSrc !== src}
+              onAutoplayBlocked={handleAutoplayBlocked}
               onToggleMute={() => {
                 const willUnmute = activeUnmutedSrc !== src;
+                userMutedRef.current = !willUnmute;
                 setActiveUnmutedSrc(willUnmute ? src : null);
                 if (willUnmute) {
                   scrollToIndex(idx);

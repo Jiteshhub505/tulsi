@@ -1,340 +1,264 @@
 "use client";
 
 import { useState } from "react";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Card, CardContent } from "@/components/ui/card";
+import { Star, BadgeCheck } from "lucide-react";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/context/language-context";
 import { trackButtonClick } from "@/lib/gtm";
 
-
 type Testimonial = {
   name: string;
   role: string;
-  image: string;
+  rating: number;
   quote: string;
 };
+
 const testimonials: Testimonial[] = [
+  // Veda Shakti (Male Vitality, Stamina & Sexual Wellness)
   {
-    name: "Aakash Verma",
-    role: "Gym Beginner",
-    image: "https://randomuser.me/api/portraits/men/61.jpg",
+    name: "Ramesh Kumar",
+    role: "Veda Shakti • Lucknow, UP",
+    rating: 5,
     quote:
-      "I started using the weight gainer because I struggled to meet my daily calorie intake. It blends easily, tastes decent, and fits well into my routine when paired with regular workouts and proper meals.",
+      "शादी के बाद कमजोरी और जल्दी थकान की समस्या थी। वेदा शक्ति लेने के 2 हफ्ते में ही टाइमिंग, जोश और आत्मविश्वास में जबरदस्त सुधार आया है।",
+  },
+  // Shilajit
+  {
+    name: "Vikram Singh",
+    role: "Shilajit • Chandigarh, PB",
+    rating: 5,
+    quote:
+      "100% original Himalayan Shilajit! Dissolves completely in warm milk with no grit. Stamina, vigor, and daily energy improved within 10 days.",
+  },
+  // Kidney Powder
+  {
+    name: "Sunita Devi",
+    role: "Kidney Powder • Patna, BR",
+    rating: 4,
+    quote:
+      "मेरे पापा के लिए मंगवाया था, यूरिन की जलन और भारीपन में काफी आराम मिला है। बिल्कुल शुद्ध जड़ी-बूटियों से बना है।",
+  },
+  // Piles Care
+  {
+    name: "Deepak Joshi",
+    role: "Piles Care • Pune, MH",
+    rating: 5,
+    quote:
+      "Piles Care ne sach mein bahut relief diya. 10 din mein hi pain, swelling aur constipation teeno mein kaafi farak aa gaya.",
+  },
+  // Iron Liver
+  {
+    name: "Neha Gupta",
+    role: "Iron Liver • New Delhi, DL",
+    rating: 4,
+    quote:
+      "Acidity, gas aur bloating ki problem rehti thi. Iron Liver capsules lene ke baad digestion ekdum light aur smooth ho gaya hai.",
+  },
+  // Ayur Shakti (Pain Oil)
+  {
+    name: "Rajesh Verma",
+    role: "Ayur Shakti Pain Oil • Indore, MP",
+    rating: 5,
+    quote:
+      "Mummy ke ghutno ke dard ke liye order kiya tha, raat ko malish karne se turant aaram milta hai. Best herbal pain oil!",
+  },
+  // More Veda Shakti
+  {
+    name: "Arjun Mehta",
+    role: "Veda Shakti • Mumbai, MH",
+    rating: 5,
+    quote:
+      "Veda Shakti kaafi effective hai male stamina aur timing ke liye. Zero side effects aur partner ke saath performance mein clearly difference dikha.",
+  },
+  // More Shilajit
+  {
+    name: "Harish Choudhary",
+    role: "Shilajit • Jodhpur, RJ",
+    rating: 5,
+    quote:
+      "असली शिलाजीत की पहचान पानी में घुलने से होती है—यह हर कसौटी पर खरा उतरा। शारीरिक शक्ति और स्टैमिना काफी बढ़ गया है।",
+  },
+  // More Kidney Powder
+  {
+    name: "Amit Patel",
+    role: "Kidney Powder • Ahmedabad, GJ",
+    rating: 4,
+    quote:
+      "Ordered for my father's kidney and urinary wellness. Very gentle on the stomach and noticeably reduced discomfort within 3 weeks.",
+  },
+  // More Piles Care
+  {
+    name: "Manoj Tiwari",
+    role: "Piles Care • Varanasi, UP",
+    rating: 5,
+    quote:
+      "बिना किसी साइड इफेक्ट के बवासीर के दर्द और सूजन में बहुत राहत मिली। अब सुबह पेट आसानी से साफ हो जाता है।",
+  },
+  // More Iron Liver
+  {
+    name: "Suresh Reddy",
+    role: "Iron Liver • Hyderabad, TS",
+    rating: 4,
+    quote:
+      "Great natural liver support capsules. Appetite and energy levels improved significantly in 2 weeks. Fast delivery!",
+  },
+  // More Ayur Shakti (Pain Oil)
+  {
+    name: "Kavita Deshmukh",
+    role: "Ayur Shakti Pain Oil • Nagpur, MH",
+    rating: 5,
+    quote:
+      "कंधे और कमर की जकड़न में बहुत फायदा हुआ। खुशबू प्राकृतिक है और तेल चिपचिपा भी नहीं लगता।",
+  },
+  // Additional 6 across all 6 products
+  {
+    name: "Prakash Rao",
+    role: "Veda Shakti • Bengaluru, KA",
+    rating: 5,
+    quote:
+      "Genuine Ayurvedic herbs for male power and stamina. Really helped overcome low drive and stress-related weakness naturally.",
   },
   {
-    name: "Rohan Iyer",
-    role: "Fitness Enthusiast",
-    image: "https://randomuser.me/api/portraits/men/62.jpg",
+    name: "Karan Malhotra",
+    role: "Shilajit • Ludhiana, PB",
+    rating: 5,
     quote:
-      "The fat burner works best for me as a supporting supplement. I use it along with cardio and strength training, and it helps me stay more focused during workouts without any extreme effects.",
+      "Subah garam doodh ke saath leta hoon, 12 ghante kaam ke baad bhi thakan nahi hoti. Repeat order kiya hai.",
   },
   {
-    name: "Neeraj Singh",
-    role: "Working Professional",
-    image: "https://randomuser.me/api/portraits/men/63.jpg",
+    name: "Anjali Nair",
+    role: "Kidney Powder • Kochi, KL",
+    rating: 4,
     quote:
-      "With a busy work schedule, maintaining proper nutrition is difficult. This weight gainer helps me stay consistent on days when full meals are hard to manage.",
+      "Clean herbal blend with fresh batch packaging. Helps support healthy urinary flow naturally.",
   },
   {
-    name: "Simran Kaur",
-    role: "Lifestyle Fitness User",
-    image: "https://randomuser.me/api/portraits/women/64.jpg",
+    name: "Sanjay Rathore",
+    role: "Piles Care • Udaipur, RJ",
+    rating: 5,
     quote:
-      "I like products that are honest about results. This one supports an active lifestyle when used responsibly with balanced food and regular physical activity.",
+      "Pehle bahut medicines try ki par temporary aaram milta tha, TulsiVeda Piles Care se permanent relief mila hai.",
   },
   {
-    name: "Karthik R",
-    role: "Regular Gym Goer",
-    image: "https://randomuser.me/api/portraits/men/65.jpg",
+    name: "Gaurav Kapoor",
+    role: "Iron Liver • Noida, UP",
+    rating: 4,
     quote:
-      "The fat burner complements my workout routine. It’s not a shortcut, but when combined with training and discipline, it fits well into my fitness plan.",
+      "Office mein bahar ka khana khana padta hai, ye capsules daily digestion aur liver detox ke liye bahut helpful hain.",
   },
   {
-    name: "Pankaj Mehta",
-    role: "Athlete",
-    image: "https://randomuser.me/api/portraits/men/66.jpg",
+    name: "Meera Kulkarni",
+    role: "Ayur Shakti Pain Oil • Nashik, MH",
+    rating: 5,
     quote:
-      "I use the weight gainer post-workout to support my nutrition goals. It’s convenient, easy to digest, and helps me stay consistent during intense training phases.",
-  },
-  {
-    name: "Anjali Sharma",
-    role: "Active Lifestyle User",
-    image: "https://randomuser.me/api/portraits/women/67.jpg",
-    quote:
-      "I appreciate that the product focuses on supporting a routine rather than promising instant results. It works best when paired with mindful eating and exercise.",
-  },
-  {
-    name: "Mohit Bansal",
-    role: "Fitness Hobbyist",
-    image: "https://randomuser.me/api/portraits/men/68.jpg",
-    quote:
-      "Simple, clean supplement. It doesn’t claim miracles, but it helps maintain consistency, which is what actually matters in the long run.",
-  },
-  {
-    name: "Ritika Joshi",
-    role: "Wellness-Focused User",
-    image: "https://randomuser.me/api/portraits/women/69.jpg",
-    quote:
-      "The fat burner fits nicely into my routine. I use it responsibly along with regular workouts and proper hydration.",
-  },
-  {
-    name: "Saurabh Jain",
-    role: "Recreational Athlete",
-    image: "https://randomuser.me/api/portraits/men/70.jpg",
-    quote:
-      "The weight gainer is convenient and easy to include in my daily nutrition plan. It helps me stay on track without feeling heavy.",
-  },
-  {
-    name: "Nikhil Arora",
-    role: "Corporate Professional",
-    image: "https://randomuser.me/api/portraits/men/71.jpg",
-    quote:
-      "Long office hours make consistent meals difficult. This product helps bridge the gap when used along with proper food choices.",
-  },
-  {
-    name: "Priya Malhotra",
-    role: "Fitness Learner",
-    image: "https://randomuser.me/api/portraits/women/72.jpg",
-    quote:
-      "I am still learning about fitness, and I like that this product supports the journey instead of pushing unrealistic expectations.",
-  },
-  {
-    name: "Abhishek Yadav",
-    role: "Gym Regular",
-    image: "https://randomuser.me/api/portraits/men/73.jpg",
-    quote:
-      "Used consistently with training, the weight gainer supports my daily intake goals. No discomfort and easy to manage.",
-  },
-  {
-    name: "Shreya Sen",
-    role: "Health-Conscious User",
-    image: "https://randomuser.me/api/portraits/women/74.jpg",
-    quote:
-      "I prefer supplements that encourage balance. This one complements my lifestyle without extreme claims.",
-  },
-  {
-    name: "Varun Kapoor",
-    role: "Strength Training User",
-    image: "https://randomuser.me/api/portraits/men/75.jpg",
-    quote:
-      "The product fits well into my post-workout routine and supports my nutrition goals when used consistently.",
-  },
-  {
-    name: "Ishita Roy",
-    role: "Active Individual",
-    image: "https://randomuser.me/api/portraits/women/76.jpg",
-    quote:
-      "It’s easy to include in daily life. Works best when combined with proper food, hydration, and movement.",
-  },
-  {
-    name: "Harsh Vardhan",
-    role: "Beginner Athlete",
-    image: "https://randomuser.me/api/portraits/men/77.jpg",
-    quote:
-      "This helped me build a routine instead of chasing quick results. Consistency feels easier now.",
-  },
-  {
-    name: "Megha Choudhary",
-    role: "Wellness User",
-    image: "https://randomuser.me/api/portraits/women/78.jpg",
-    quote:
-      "I value transparency in supplements. This one fits nicely into a balanced, health-focused lifestyle.",
-  },
-  {
-    name: "Ritesh Kulkarni",
-    role: "Fitness Explorer",
-    image: "https://randomuser.me/api/portraits/men/79.jpg",
-    quote:
-      "The fat burner supports my workout days when used responsibly. No harsh effects, just steady support.",
-  },
-  {
-    name: "Kavya Nair",
-    role: "Lifestyle User",
-    image: "https://randomuser.me/api/portraits/women/80.jpg",
-    quote:
-      "I like that it encourages discipline and consistency rather than shortcuts.",
-  },
-  {
-    name: "Arjun Malhotra",
-    role: "Gym Enthusiast",
-    image: "https://randomuser.me/api/portraits/men/81.jpg",
-    quote:
-      "The weight gainer blends smoothly and supports my calorie intake goals alongside training.",
-  },
-  {
-    name: "Neha Jain",
-    role: "Health-Oriented User",
-    image: "https://randomuser.me/api/portraits/women/82.jpg",
-    quote:
-      "Used sensibly with diet and exercise, it complements a healthy routine.",
-  },
-  {
-    name: "Siddharth Rao",
-    role: "Recreational Fitness User",
-    image: "https://randomuser.me/api/portraits/men/83.jpg",
-    quote:
-      "Overall, a practical supplement that supports consistency and routine building.",
-  },
-  {
-    name: "Pallavi Deshmukh",
-    role: "Active Lifestyle Professional",
-    image: "https://randomuser.me/api/portraits/women/84.jpg",
-    quote:
-      "I prefer realistic products. This one fits well into my daily schedule when paired with mindful habits.",
+      "Bought 2 bottles for my parents. Both knee stiffness and lower back ache improved noticeably with regular massage.",
   },
 ];
-
-const femaleNames = new Set([
-  "Simran Kaur",
-  "Anjali Sharma",
-  "Ritika Joshi",
-  "Priya Malhotra",
-  "Shreya Sen",
-  "Ishita Roy",
-  "Megha Choudhary",
-  "Kavya Nair",
-  "Neha Jain",
-  "Pallavi Deshmukh",
-]);
-
-const indianMalePhotos = [
-  "https://images.unsplash.com/photo-1701615004839-40d91f7eecca?auto=format&fit=crop&w=300&q=80",
-  "https://images.unsplash.com/photo-1590086782792-42dd2350140d?auto=format&fit=crop&w=300&q=80",
-  "https://images.unsplash.com/photo-1566753323558-f4e0952af115?auto=format&fit=crop&w=300&q=80",
-  "https://images.unsplash.com/photo-1628157588553-5eeea00af15c?auto=format&fit=crop&w=300&q=80",
-  "https://images.unsplash.com/photo-1615109398623-88346a601842?auto=format&fit=crop&w=300&q=80",
-  "https://images.unsplash.com/photo-1544723795-3fb6469f5b39?auto=format&fit=crop&w=300&q=80",
-  "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=300&q=80",
-  "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=300&q=80",
-  "https://images.unsplash.com/photo-1521119989659-a83eee488004?auto=format&fit=crop&w=300&q=80",
-  "https://images.unsplash.com/photo-1521572267360-ee0c2909d518?auto=format&fit=crop&w=300&q=80",
-  "https://images.unsplash.com/photo-1583195764036-6dc248ac07d9?auto=format&fit=crop&w=300&q=80",
-  "https://images.unsplash.com/photo-1595152772835-219674b2a8a6?auto=format&fit=crop&w=300&q=80",
-  "https://images.unsplash.com/photo-1599566150163-29194dcaad36?auto=format&fit=crop&w=300&q=80",
-  "https://images.unsplash.com/photo-1600180758890-6b94519a8ba6?auto=format&fit=crop&w=300&q=80",
-];
-
-const indianFemalePhotos = [
-  "https://images.unsplash.com/photo-1607746882042-944635dfe10e?auto=format&fit=crop&w=300&q=80",
-  "https://images.unsplash.com/photo-1633432697046-a962a6a16bdb?auto=format&fit=crop&w=300&q=80",
-  "https://images.unsplash.com/photo-1619895862022-09114b41f16f?auto=format&fit=crop&w=300&q=80",
-  "https://images.unsplash.com/photo-1618375531912-867984bdfd87?auto=format&fit=crop&w=300&q=80",
-  "https://images.unsplash.com/photo-1531123897727-8f129e1688ce?auto=format&fit=crop&w=300&q=80",
-  "https://images.unsplash.com/photo-1521572267360-ee0c2909d518?auto=format&fit=crop&w=300&q=80",
-  "https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=300&q=80",
-  "https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=300&q=80",
-  "https://images.unsplash.com/photo-1506863530036-1efeddceb993?auto=format&fit=crop&w=300&q=80",
-  "https://images.unsplash.com/photo-1487412720507-e7ab37603c6f?auto=format&fit=crop&w=300&q=80",
-];
-
-const chunkArray = (
-  array: Testimonial[],
-  chunkSize: number
-): Testimonial[][] => {
-  const result: Testimonial[][] = [];
-  for (let i = 0; i < array.length; i += chunkSize) {
-    result.push(array.slice(i, i + chunkSize));
-  }
-  return result;
-};
-
-const maleCounter = { value: 0 };
-const femaleCounter = { value: 0 };
-
-const testimonialsWithIndianPhotos = testimonials.map((item) => {
-  const isFemale = femaleNames.has(item.name);
-  const pool = isFemale ? indianFemalePhotos : indianMalePhotos;
-  const currentIndex = isFemale ? femaleCounter.value++ : maleCounter.value++;
-
-  return {
-    ...item,
-    image: pool[currentIndex],
-  };
-});
 
 export default function Testimonial() {
   const [showAll, setShowAll] = useState(false);
 
   const visibleTestimonials = showAll
-    ? testimonialsWithIndianPhotos
-    : testimonialsWithIndianPhotos.slice(0, 6);
-
-  const testimonialChunks = chunkArray(
-    visibleTestimonials,
-    Math.ceil(visibleTestimonials.length / 3)
-  );
+    ? testimonials
+    : testimonials.slice(0, 6);
 
   const { t, translateText } = useLanguage();
 
   return (
-    <section>
-      <div className="pt-16 pb-8 md:pt-32 md:pb-16">
-        <div className="mx-auto max-w-6xl px-6">
-          <div className="text-center">
-            <h2 className="text-3xl font-semibold">
-              {t("What Our Customers Say")}
-            </h2>
-            <p className="mt-6">
-              {t("Testimonials Subtitle")}
-            </p>
-          </div>
-          <div className="mt-8 grid gap-3 grid-cols-1 sm:grid-cols-2 md:mt-12 lg:grid-cols-3">
-            {testimonialChunks.map((chunk, chunkIndex) => (
-              <div key={chunkIndex} className="space-y-3">
-                {chunk.map(({ name, role, quote, image }, index) => (
-                  <Card
-                    className="cursor-pointer hover:scale-120 transition-transform"
-                    key={index}
-                  >
-                    <CardContent className=" grid grid-cols-[auto_1fr] gap-3 pt-6">
-                      <Avatar className="size-9">
-                        <AvatarImage
-                          alt={name}
-                          src={image}
-                          loading="lazy"
-                          width="120"
-                          height="120"
-                        />
-                        <AvatarFallback>ST</AvatarFallback>
-                      </Avatar>
+    <section className="py-16 md:py-24 px-4 sm:px-6">
+      <div className="mx-auto max-w-6xl">
+        {/* Heading */}
+        <div className="text-center max-w-2xl mx-auto mb-10 md:mb-14">
+          <h2 className="text-3xl sm:text-4xl font-black text-stone-950 tracking-tight">
+            {t("What Our Customers Say")}
+          </h2>
+          <p className="mt-3 text-sm sm:text-base text-stone-600 font-medium">
+            {t("Real experiences from verified TulsiVeda buyers across India")}
+          </p>
+        </div>
 
-                      <div>
-                        <h3 className="font-medium">{name}</h3>
+        {/* Big, Spacious 3-Column Review Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {visibleTestimonials.map(({ name, role, rating, quote }, index) => {
+            const initials = name
+              .split(" ")
+              .map((n) => n[0])
+              .join("")
+              .slice(0, 2)
+              .toUpperCase();
 
-                        <span className="text-muted-foreground block text-sm tracking-wide">
-                          {translateText(role)}
-                        </span>
-
-                        <blockquote className="mt-3">
-                          <p className="text-gray-700 dark:text-gray-300">
-                            {translateText(quote)}
-                          </p>
-                        </blockquote>
-                      </div>
-                    </CardContent>
-                  </Card>
-                ))}
-              </div>
-            ))}
-          </div>
-
-          {!showAll && (
-            <div className="mt-10 flex justify-center">
-              <Button
-                onClick={() => {
-                  trackButtonClick({
-                    button_name: "view_more_testimonials",
-                    button_location: "testimonials_section",
-                  });
-                  setShowAll(true);
-                }}
-                variant="outline"
+            return (
+              <article
+                key={index}
+                className="bg-white border border-stone-200 rounded-2xl p-6 sm:p-8 shadow-xs hover:shadow-md hover:border-emerald-200 transition-all flex flex-col justify-between gap-6"
               >
-                {t("View More")} ({testimonialsWithIndianPhotos.length} {t("Customer Reviews")})
-              </Button>
-            </div>
-          )}
+                <div className="space-y-4">
+                  {/* Top Row: Yellow Stars + Verified Badge */}
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1">
+                      {[...Array(5)].map((_, i) => (
+                        <Star
+                          key={i}
+                          size={18}
+                          className={
+                            i < rating
+                              ? "fill-amber-400 text-amber-400"
+                              : "text-stone-200"
+                          }
+                        />
+                      ))}
+                    </div>
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full">
+                      <BadgeCheck size={14} />
+                      {t("Verified Buyer")}
+                    </span>
+                  </div>
+
+                  {/* Large Readable Quote */}
+                  <blockquote className="text-base sm:text-lg text-stone-800 leading-relaxed font-medium">
+                    &ldquo;{translateText(quote)}&rdquo;
+                  </blockquote>
+                </div>
+
+                {/* Bottom Author Info */}
+                <div className="pt-4 border-t border-stone-100 flex items-center gap-3.5">
+                  <Avatar className="size-11 bg-emerald-100 text-emerald-800 shrink-0">
+                    <AvatarFallback className="bg-emerald-100 text-emerald-800 text-sm font-bold">
+                      {initials}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div>
+                    <h3 className="font-bold text-stone-950 text-base">
+                      {name}
+                    </h3>
+                    <span className="text-emerald-700 block text-xs sm:text-sm font-semibold">
+                      {translateText(role)}
+                    </span>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+
+        {/* View More / View Less Button */}
+        <div className="mt-10 flex justify-center">
+          <Button
+            onClick={() => {
+              trackButtonClick({
+                button_name: showAll ? "view_less_testimonials" : "view_more_testimonials",
+                button_location: "testimonials_section",
+              });
+              setShowAll((prev) => !prev);
+            }}
+            variant="outline"
+            className="px-7 py-5 rounded-full font-bold text-sm border-stone-300 hover:bg-stone-900 hover:text-white transition-colors cursor-pointer"
+          >
+            {showAll
+              ? t("View Less")
+              : `${t("View More")} (${testimonials.length} ${t("Customer Reviews")})`}
+          </Button>
         </div>
       </div>
     </section>

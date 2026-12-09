@@ -70,7 +70,7 @@ export default function ProductReviews({
 
   // Search & Filter state
   const [searchQuery, setSearchQuery] = useState("");
-  const [sortBy, setSortBy] = useState<"recent" | "highest" | "lowest">("recent");
+  const [sortBy, setSortBy] = useState<"recent" | "highest" | "lowest">("highest");
   const [isWriteModalOpen, setIsWriteModalOpen] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const [starFilter, setStarFilter] = useState<number | null>(null);
