@@ -712,8 +712,8 @@ export default function UserSpecificAction() {
             <CardTitle className="text-stone-850">Items Purchased</CardTitle>
             <CardDescription>Products included in this order</CardDescription>
           </CardHeader>
-          <CardContent className="p-0">
-            <Table>
+          <CardContent className="p-0 overflow-x-auto">
+            <Table className="min-w-[560px]">
               <TableHeader>
                 <TableRow>
                   <TableHead className="pl-6">Product</TableHead>
@@ -753,28 +753,28 @@ export default function UserSpecificAction() {
       {/* TRANSACTION HISTORY */}
       <Card>
         <CardHeader>
-          <div className="flex justify-between items-center gap-4">
+          <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
             <div className="flex items-center gap-2">
               <CreditCard className="h-5 w-5 text-muted-foreground" />
               <CardTitle>Transaction History</CardTitle>
             </div>
 
-            <div className="flex gap-2">
+            <div className="flex items-center gap-2">
               <Input
                 placeholder="Search Order / System ID"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="max-w-xs"
+                className="flex-1 sm:max-w-xs"
               />
-              <Badge variant="secondary">
+              <Badge variant="secondary" className="shrink-0">
                 {filteredHistory.length} Records
               </Badge>
             </div>
           </div>
         </CardHeader>
 
-        <CardContent>
-          <Table>
+        <CardContent className="overflow-x-auto">
+          <Table className="min-w-[560px]">
             <TableHeader>
               <TableRow>
                 <TableHead>Order ID</TableHead>

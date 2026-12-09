@@ -63,7 +63,9 @@ export default function TicketsTable() {
   }
 
   return (
-    <Table>
+    <div className="p-4 sm:p-6">
+    <div className="rounded-md border bg-white overflow-x-auto">
+    <Table className="min-w-[540px]">
       <TableHeader>
         <TableRow>
           <TableHead>Subject</TableHead>
@@ -117,5 +119,7 @@ export default function TicketsTable() {
         )}
       </TableBody>
     </Table>
+    </div>
+    </div>
   );
 }

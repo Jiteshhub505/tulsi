@@ -125,16 +125,16 @@ export default function Dashboard() {
 
   return (
     <div className="min-h-screen bg-slate-50">
-      <header className="sticky top-0 z-50 border-b bg-white">
-        <div className="flex h-16 items-center justify-between px-6">
-          <Logo className="h-7" />
-          <Button onClick={exportPDF} size="sm" className="bg-emerald-600 hover:bg-emerald-700">
+      <header className="sticky top-0 z-30 border-b bg-white">
+        <div className="flex h-14 sm:h-16 items-center justify-between px-4 sm:px-6">
+          <Logo className="h-6 sm:h-7" />
+          <Button onClick={exportPDF} size="sm" className="bg-emerald-600 hover:bg-emerald-700 cursor-pointer">
             <Download className="h-4 w-4" /> Export
           </Button>
         </div>
       </header>
 
-      <main id="admin-report" className="pdf-safe px-6 py-8 max-w-7xl mx-auto">
+      <main id="admin-report" className="pdf-safe px-4 sm:px-6 py-5 sm:py-8 max-w-7xl mx-auto">
         <h1 className="text-2xl font-bold mb-1 text-slate-900">Dashboard Overview</h1>
         <p className="text-sm text-muted-foreground mb-6">A quick look at how the store is performing.</p>
 
@@ -236,13 +236,13 @@ export default function Dashboard() {
               <p className="text-center py-4 text-muted-foreground">No recent orders found.</p>
             ) : (
               orders.map((order) => (
-                <div key={order._id || order.id} className="flex items-center justify-between p-4 rounded-lg border hover:bg-slate-50 transition">
-                  <div className="space-y-1">
-                    <p className="font-semibold leading-none">{order.order_id}</p>
+                <div key={order._id || order.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 sm:p-4 rounded-lg border hover:bg-slate-50 transition">
+                  <div className="space-y-1 min-w-0">
+                    <p className="font-semibold leading-none text-sm truncate">{order.order_id}</p>
                     <p className="text-xs text-muted-foreground">Customer: {order.shippingDetails?.fullName || "Customer"}</p>
                   </div>
-                  <div className="flex items-center gap-6">
-                    <div className="text-right">
+                  <div className="flex items-center justify-between sm:justify-end gap-4 sm:gap-6">
+                    <div className="text-left sm:text-right">
                       <p className="font-medium text-sm">₹{Number(order.amount).toFixed(2)}</p>
                       <Badge variant="secondary" className="text-[10px] uppercase">
                         {order.order_status === "created" ? "Order Placed" : order.order_status}

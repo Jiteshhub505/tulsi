@@ -126,10 +126,10 @@ export default function AdminLayout({
 
   return (
     <QueryClientProvider client={queryClient}>
-      <div className="flex h-screen">
+      <div className="flex flex-col md:flex-row min-h-screen md:h-screen bg-slate-50">
         <Toaster position="top-right" />
         <AdminSidebar />
-        <main className="flex-1 overflow-y-auto">{children}</main>
+        <main className="flex-1 min-w-0 overflow-y-auto">{children}</main>
       </div>
     </QueryClientProvider>
   );

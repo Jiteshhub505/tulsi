@@ -61,11 +61,17 @@ const AdminSidebar = () => {
 
   return (
     <>
-      <div className="flex md:hidden items-center justify-between h-16 px-4 border-b bg-white">
-        <button onClick={() => setOpen(true)}>
-          <Menu className="h-6 w-6" />
+      <div className="sticky top-0 z-40 flex md:hidden w-full items-center justify-between h-14 px-4 border-b bg-white shrink-0">
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          aria-label="Open admin menu"
+          className="p-2 -ml-2 rounded-lg hover:bg-slate-100 cursor-pointer"
+        >
+          <Menu className="h-5 w-5 text-slate-800" />
         </button>
-        <Logo className="h-7" />
+        <Logo className="h-6" />
+        <div className="w-8" />
       </div>
 
       {open && (

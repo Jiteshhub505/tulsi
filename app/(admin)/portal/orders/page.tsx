@@ -80,11 +80,11 @@ const Page = () => {
   }, [page, statusFilter, sortOrder]);
 
   return (
-    <div className="space-y-6 p-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+    <div className="space-y-5 p-4 sm:p-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <h2 className="text-lg font-bold">Orders</h2>
 
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-2.5 sm:gap-4">
           <select
             value={statusFilter}
             onChange={(e) => {
@@ -129,7 +129,8 @@ const Page = () => {
           )}
 
           {!loading && orders && orders.length > 0 && (
-            <Table>
+            <div className="overflow-x-auto">
+            <Table className="min-w-[720px]">
               <TableHeader>
                 <TableRow>
                   <TableHead>Order ID</TableHead>
@@ -253,6 +254,7 @@ const Page = () => {
                 })}
               </TableBody>
             </Table>
+            </div>
           )}
         </CardContent>
       </Card>
