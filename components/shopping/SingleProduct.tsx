@@ -1755,9 +1755,11 @@ export default function SingleProduct({
         if (pLower.includes("oil") || pLower.includes("pain")) {
           productVideos = ["/oil1.mp4", "/oil2.mp4", "/oil3.mp4"];
         } else if (pLower.includes("liver")) {
-          productVideos = ["/liver1.mp4", "/liver2.mp4"];
+          productVideos = ["/liver1.mp4", "/liver2.mp4", "/liver3.mp4"];
         } else if (pLower.includes("kidney")) {
-          productVideos = ["/kidney1.mp4", "/kidney2.mp4"];
+          productVideos = ["/kidney1.mp4", "/kidney2.mp4", "/kidney3.mp4"];
+        } else if (pLower.includes("shilajit")) {
+          productVideos = ["/shilajit1.mp4", "/shilajit2.mp4"];
         }
 
         if (productVideos.length === 0) return null;

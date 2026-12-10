@@ -8,6 +8,7 @@ interface AutoPlayVideoCardProps {
   isMuted?: boolean;
   onToggleMute?: () => void;
   onAutoplayBlocked?: () => void;
+  onEnded?: () => void;
 }
 
 export default function AutoPlayVideoCard({
@@ -15,6 +16,7 @@ export default function AutoPlayVideoCard({
   isMuted: controlledMuted,
   onToggleMute,
   onAutoplayBlocked,
+  onEnded,
 }: AutoPlayVideoCardProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -52,6 +54,7 @@ export default function AutoPlayVideoCard({
 
     video.muted = isMuted;
     if (!isMuted) {
+      video.currentTime = 0;
       video.play().catch(() => {
         // Browser blocked unmuted autoplay before user gesture — keep playing muted
         video.muted = true;
@@ -91,10 +94,15 @@ export default function AutoPlayVideoCard({
           ref={videoRef}
           src={src}
           autoPlay
-          loop
+          loop={isMuted}
           muted={isMuted}
           playsInline
           preload="metadata"
+          onEnded={() => {
+            if (!isMuted) {
+              onEnded?.();
+            }
+          }}
           className="w-full h-full object-cover"
         />
       )}
