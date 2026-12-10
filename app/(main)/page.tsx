@@ -21,7 +21,7 @@ export default async function Home() {
       <Products initialProducts={products} />
       <TulsiCoinsBanner />
       <PromoBanner />
-      <HeroFIlterProducts initialProducts={products} />
+      <HeroFIlterProducts />
       <Features />
       <WhyChooseUs />
       <Testimonial />
