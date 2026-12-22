@@ -178,7 +178,7 @@ export async function createShiprocketOrder(payload: CreateShiprocketOrderPayloa
     length: Number(payload.length) || 15,
     breadth: Number(payload.breadth) || 10,
     height: Number(payload.height) || 5,
-    weight: Number(payload.weight) || 0.5,
+    weight: Number(payload.weight) || 0.15,
   };
 
   const response = await shiprocketRequest(
@@ -278,7 +278,7 @@ export async function cancelShiprocketOrder(shiprocketOrderIds: (number | string
 export async function checkPincodeServiceability({
   pickupPostcode = "110001",
   deliveryPostcode,
-  weight = 0.5,
+  weight = 0.15,
   cod = 0,
 }: {
   pickupPostcode?: string;
@@ -328,7 +328,7 @@ export async function syncOrderToShiprocket(order: any, orderItems: any[], produ
     payment_method: isCod ? "COD" : "Prepaid",
     sub_total: order.amount,
     order_items: items,
-    weight: 0.5,
+    weight: 0.15,
   });
 
   return response;

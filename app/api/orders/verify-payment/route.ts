@@ -203,6 +203,42 @@ export const POST = async (req: Request) => {
       console.error("Failed to initiate Shiprocket sync:", shipErr);
     }
 
+    // Fire server-side Meta CAPI Purchase event (deduplicates with browser via purchase_${orderId})
+    try {
+      const { sendMetaCapiEvent } = await import("@/lib/meta-capi");
+      const nameParts = (shippingDetails?.fullName || "").trim().split(" ");
+      sendMetaCapiEvent({
+        eventName: "Purchase",
+        eventId: `purchase_${orderId}`,
+        customData: {
+          value: amount,
+          currency: "INR",
+          content_ids: resolvedOrderItems.map((i) => String(i.product_id)),
+          content_type: "product",
+          order_id: orderId,
+          num_items: resolvedOrderItems.reduce((sum, i) => sum + (i.quantity || 1), 0),
+          contents: resolvedOrderItems.map((i) => ({
+            id: String(i.product_id),
+            quantity: i.quantity || 1,
+            item_price: i.price || 0,
+          })),
+        },
+        userData: {
+          email: shippingDetails?.email,
+          phone: shippingDetails?.phone,
+          firstName: nameParts[0],
+          lastName: nameParts.slice(1).join(" "),
+          city: shippingDetails?.city,
+          state: shippingDetails?.state,
+          zip: shippingDetails?.pinCode,
+          country: "in",
+          externalId: userId,
+        },
+      }).catch(() => {});
+    } catch {
+      // Non-blocking
+    }
+
     return Response.json({
       order,
       success: true,

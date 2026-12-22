@@ -4,7 +4,7 @@ import { checkPincodeServiceability } from "@/lib/shiprocket";
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const deliveryPincode = searchParams.get("pincode") || searchParams.get("delivery_postcode");
-  const weight = Number(searchParams.get("weight")) || 0.5;
+  const weight = Number(searchParams.get("weight")) || 0.15;
   const isCod = searchParams.get("cod") === "1" ? 1 : 0;
   const pickupPincode = searchParams.get("pickup_postcode") || "110001";
 
