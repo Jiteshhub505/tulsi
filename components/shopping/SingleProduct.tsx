@@ -793,6 +793,19 @@ export default function SingleProduct({
   const { t, language } = useLanguage();
   const { data: session } = useSession();
   const [bogoApplied, setBogoApplied] = useState(false);
+  const [couponInput, setCouponInput] = useState("");
+  const [couponError, setCouponError] = useState("");
+  const [couponLoading, setCouponLoading] = useState(false);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const saved = localStorage.getItem("tulsiveda_applied_coupon");
+      if (saved === BUILTIN_BOGO_CODE) {
+        setBogoApplied(true);
+        setCouponInput(saved);
+      }
+    }
+  }, []);
 
   const translateText = (en?: string, hi?: string) =>
     language === "hi" && hi ? hi : en || "";
@@ -1445,90 +1458,115 @@ export default function SingleProduct({
               </div>
             </div>
 
-            {/* Pain Oil BOGO Coupon Code Section */}
-            {isPainOilProduct(product) && (
-              <div
-                className={`rounded-2xl p-4 border-2 transition-all shadow-xs ${
-                  bogoApplied
-                    ? "bg-emerald-50/90 border-emerald-600"
-                    : "bg-gradient-to-br from-amber-50 via-white to-emerald-50/50 border-amber-300"
-                }`}
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <div className="space-y-1 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider bg-emerald-800 text-white px-2.5 py-0.5 rounded-full">
-                        🎁 Buy 1 Get 1 Free
-                      </span>
-                      <span className="text-[11px] font-bold text-amber-900">
-                        Flat ₹899 for 2 Bottles
-                      </span>
-                    </div>
-                    <h4 className="text-sm sm:text-base font-black text-stone-900">
-                      Buy 1 Get 1 Free at Flat ₹899
-                    </h4>
-                    <p className="text-xs text-stone-600">
-                      Apply code{" "}
-                      <span className="font-mono font-black text-emerald-900 bg-emerald-100/80 px-1.5 py-0.5 rounded border border-emerald-200">
-                        {BUILTIN_BOGO_CODE}
-                      </span>{" "}
-                      to get <span className="font-bold text-stone-900">2 Bottles for ₹899</span>
-                    </p>
-                  </div>
-
+            {/* Coupon Code Input Section */}
+            <div className="bg-stone-50/80 border border-stone-200 rounded-xl p-3 space-y-2">
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  placeholder="Enter coupon code"
+                  value={couponInput}
+                  disabled={bogoApplied && isPainOilProduct(product)}
+                  onChange={(e) => {
+                    setCouponInput(e.target.value.toUpperCase());
+                    if (couponError) setCouponError("");
+                  }}
+                  className="flex-1 bg-white border border-stone-200 rounded-lg px-3 py-2 text-xs font-semibold uppercase text-stone-800 placeholder:normal-case placeholder:font-normal placeholder:text-stone-400 outline-hidden focus:border-emerald-700 disabled:opacity-75"
+                />
+                {bogoApplied && isPainOilProduct(product) ? (
                   <button
                     type="button"
                     onClick={() => {
-                      const next = !bogoApplied;
-                      setBogoApplied(next);
-                      if (next) {
-                        setSelectedPack(0);
-                        setQuantity(1);
-                        if (typeof window !== "undefined") {
-                          localStorage.setItem("tulsiveda_applied_coupon", BUILTIN_BOGO_CODE);
+                      setBogoApplied(false);
+                      setCouponInput("");
+                      setCouponError("");
+                      if (typeof window !== "undefined") {
+                        localStorage.removeItem("tulsiveda_applied_coupon");
+                      }
+                      toast.success("Coupon removed");
+                    }}
+                    className="shrink-0 px-3.5 py-2 rounded-lg border border-red-200 bg-white hover:bg-red-50 text-red-600 font-bold text-xs transition cursor-pointer"
+                  >
+                    Remove
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={couponLoading || !couponInput.trim()}
+                    onClick={async () => {
+                      const code = couponInput.trim().toUpperCase();
+                      if (!code) return;
+                      setCouponError("");
+                      setCouponLoading(true);
+                      try {
+                        const prodId = product?.id || (product as any)?._id || id;
+                        const res = await axios.post("/api/coupons/validate", {
+                          code,
+                          subtotal: currentPack.price,
+                          items: [
+                            {
+                              productId: prodId,
+                              name: product.name,
+                              title: product.title,
+                              price: product.price,
+                              discountPrice: product.discountPrice,
+                              quantity: 1,
+                            },
+                          ],
+                        });
+                        if (res.data.success) {
+                          if (res.data.isBogo && isPainOilProduct(product)) {
+                            setBogoApplied(true);
+                            setSelectedPack(0);
+                            setQuantity(1);
+                          }
+                          if (typeof window !== "undefined") {
+                            localStorage.setItem("tulsiveda_applied_coupon", res.data.code);
+                          }
+                          toast.success(res.data.message || `Coupon '${res.data.code}' applied!`);
+                        } else {
+                          setCouponError(res.data.message || "Invalid coupon code");
                         }
-                        toast.success("BOGO applied! Price set to ₹899 for 2 bottles");
-                      } else {
-                        if (typeof window !== "undefined") {
-                          localStorage.removeItem("tulsiveda_applied_coupon");
-                        }
-                        toast.success("BOGO coupon removed");
+                      } catch (err: any) {
+                        const msg = err?.response?.data?.message || "Invalid coupon code";
+                        setCouponError(msg);
+                      } finally {
+                        setCouponLoading(false);
                       }
                     }}
-                    className={`shrink-0 px-4 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider transition-all cursor-pointer shadow-xs active:scale-95 ${
-                      bogoApplied
-                        ? "bg-emerald-700 hover:bg-emerald-800 text-white"
-                        : "bg-stone-900 hover:bg-black text-white"
-                    }`}
+                    className="shrink-0 px-4 py-2 rounded-lg bg-stone-900 hover:bg-black text-white font-bold text-xs uppercase tracking-wider transition cursor-pointer disabled:opacity-50"
                   >
-                    {bogoApplied ? "Applied ✓" : "Apply"}
+                    {couponLoading ? "..." : "Apply"}
                   </button>
-                </div>
-
-                {bogoApplied && (
-                  <div className="mt-2.5 pt-2.5 border-t border-emerald-200/80 flex items-center justify-between text-xs">
-                    <span className="font-bold text-emerald-800">
-                      ✓ Price updated to ₹899 (2 Bottles) — Ready to Add to Cart or Buy Now!
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setBogoApplied(false);
-                        if (typeof window !== "undefined") {
-                          localStorage.removeItem("tulsiveda_applied_coupon");
-                        }
-                      }}
-                      className="text-red-600 font-bold hover:underline cursor-pointer shrink-0 ml-2"
-                    >
-                      Remove
-                    </button>
-                  </div>
                 )}
               </div>
-            )}
+
+              {couponError && (
+                <p className="text-[11px] font-semibold text-red-600">{couponError}</p>
+              )}
+
+              {bogoApplied && isPainOilProduct(product) && (
+                <div className="flex items-center justify-between text-xs bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-1.5">
+                  <span className="font-bold text-emerald-800">
+                    ✓ {couponInput || BUILTIN_BOGO_CODE} applied — Buy 1 Get 1 Free (2 Bottles)
+                  </span>
+                  <span className="font-black text-emerald-900">₹899</span>
+                </div>
+              )}
+            </div>
 
             {/* Quantity Selector & High Converting CTA Buttons */}
             <div className="space-y-3 pt-2">
+              {bogoApplied && isPainOilProduct(product) && (
+                <div className="flex items-center justify-between bg-stone-100 border border-stone-200 rounded-xl px-3.5 py-2 text-xs">
+                  <span className="font-bold text-stone-700">
+                    Selected: 2 Bottles (Buy 1 Get 1 Free)
+                  </span>
+                  <div className="flex items-baseline gap-1.5">
+                    <span className="text-sm font-black text-emerald-800">₹899</span>
+                    <span className="text-[11px] text-stone-400 line-through">₹1,398</span>
+                  </div>
+                </div>
+              )}
               <div className="flex items-center gap-3">
                 {/* Quantity */}
                 <div className="flex items-center border-2 border-stone-200 rounded-xl bg-white p-1 shrink-0">
@@ -1562,7 +1600,7 @@ export default function SingleProduct({
                   onClick={handleBuyNow}
                   className="flex-1 bg-emerald-700 hover:bg-emerald-800 text-white font-black py-3.5 px-4 rounded-xl transition-all shadow-md hover:shadow-lg cursor-pointer flex items-center justify-center gap-2 text-xs sm:text-sm uppercase active:scale-95 disabled:opacity-50"
                 >
-                  {t("Buy Now")}
+                  {bogoApplied && isPainOilProduct(product) ? `${t("Buy Now")} • ₹899` : t("Buy Now")}
                 </button>
               </div>
             </div>
@@ -2147,7 +2185,7 @@ export default function SingleProduct({
             onClick={handleBuyNow}
             className="w-full bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-black py-3.5 px-4 rounded-xl uppercase tracking-wide active:scale-95 shadow-md transition cursor-pointer"
           >
-            {t("Buy Now")}
+            {bogoApplied && isPainOilProduct(product) ? `${t("Buy Now")} • ₹899` : t("Buy Now")}
           </button>
         </div>
       </div>

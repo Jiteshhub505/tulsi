@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Plus, Minus, Trash2, Loader2, ShoppingBag, Tag } from "lucide-react";
+import { Plus, Minus, Trash2, Loader2, ShoppingBag } from "lucide-react";
 import axios from "axios";
 import { useDebouncedCallback } from "use-debounce";
 import PlaceOrderButton from "@/components/payment/PlaceOrderButton";
@@ -344,65 +344,8 @@ export default function CartDrawer() {
 
           <Separator />
 
-          {/* Coupon Code Section */}
-          <div className="pt-3 space-y-2">
-            {hasPainOilInCart && appliedCoupon !== BUILTIN_BOGO_CODE && (
-              <button
-                type="button"
-                onClick={() => applyDrawerCoupon(BUILTIN_BOGO_CODE)}
-                className="w-full text-left p-2.5 rounded-xl bg-amber-50 hover:bg-amber-100/80 border border-amber-300 transition cursor-pointer flex items-center justify-between gap-2"
-              >
-                <div>
-                  <p className="text-[11px] font-extrabold text-amber-950">
-                    🎁 Pain Oil: Buy 1 Get 1 Free @ ₹899
-                  </p>
-                  <p className="text-[10px] text-amber-800">
-                    Tap to apply <span className="font-mono font-bold">{BUILTIN_BOGO_CODE}</span> (Get 2 Bottles!)
-                  </p>
-                </div>
-                <span className="shrink-0 text-[10px] font-black uppercase bg-amber-900 text-white px-2 py-1 rounded-md">
-                  Apply
-                </span>
-              </button>
-            )}
-            <div className="flex items-center gap-1.5 border border-zinc-200 dark:border-zinc-700 rounded-xl overflow-hidden bg-zinc-50 dark:bg-zinc-900 px-2.5 py-1">
-              <Tag className="size-3.5 text-emerald-700 shrink-0" />
-              <input
-                type="text"
-                placeholder="Coupon code (e.g. BOGO)"
-                value={couponCode}
-                onChange={(e) => setCouponCode(e.target.value)}
-                className="w-full bg-transparent text-xs py-1.5 outline-hidden uppercase text-zinc-800 dark:text-zinc-100"
-              />
-              <button
-                type="button"
-                onClick={() => applyDrawerCoupon(couponCode)}
-                className="shrink-0 bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-bold px-3 py-1.5 rounded-lg uppercase cursor-pointer"
-              >
-                Apply
-              </button>
-            </div>
-            {couponError && <p className="text-[11px] font-semibold text-red-500">{couponError}</p>}
-            {appliedCoupon && (
-              <div className="flex items-center justify-between bg-emerald-50 border border-emerald-200 rounded-lg px-2.5 py-1.5">
-                <span className="text-[11px] font-semibold text-emerald-800">
-                  {appliedCouponData?.isBogo
-                    ? `🎁 ${appliedCoupon}: 2 Pain Oil @ ₹${appliedCouponData.bogoPrice || 899}`
-                    : `Applied: ${appliedCoupon}`}
-                </span>
-                <button
-                  type="button"
-                  onClick={clearDrawerCoupon}
-                  className="text-[10px] font-bold text-red-600 hover:underline cursor-pointer"
-                >
-                  Remove
-                </button>
-              </div>
-            )}
-          </div>
-
           {/* Cart Summary & Checkout */}
-          <div className="pt-3 space-y-4 bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-50">
+          <div className="pt-4 space-y-4 bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-50">
             <div className="space-y-1.5 text-sm font-medium text-zinc-500 dark:text-zinc-400">
               <div className="flex justify-between">
                 <span>{t("Subtotal")}</span>

@@ -82,7 +82,7 @@ export async function evaluateCartCoupon({
       return {
         valid: false,
         status: 400,
-        message: `Coupon '${BUILTIN_BOGO_CODE}' is only valid on Ayur Shakti Pain Oil! Please add Pain Oil to your cart.`,
+        message: `Coupon code '${BUILTIN_BOGO_CODE}' is invalid`,
         discountAmount: 0,
       };
     }
@@ -173,7 +173,7 @@ export async function evaluateCartCoupon({
       return {
         valid: false,
         status: 400,
-        message: `Coupon '${coupon.code}' is only valid on Pain Oil! Please add Pain Oil to your cart.`,
+        message: `Coupon code '${coupon.code}' is invalid`,
         discountAmount: 0,
       };
     }

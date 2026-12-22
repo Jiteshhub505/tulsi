@@ -1060,39 +1060,28 @@ export const CartItems = ({ loading, products, setProducts }: PropType) => {
             {/* Promo Code Coupon */}
             <div className="bg-white border border-stone-200/60 rounded-2xl p-6 shadow-xs space-y-3">
               <h4 className="text-xs font-semibold text-stone-900 uppercase tracking-wider">Apply Coupon</h4>
-              {hasPainOilInCart && appliedCoupon !== BUILTIN_BOGO_CODE && (
-                <button
-                  type="button"
-                  onClick={() => applyCouponByCode(BUILTIN_BOGO_CODE)}
-                  className="w-full text-left p-3 rounded-xl bg-amber-50 hover:bg-amber-100/80 border border-amber-300/80 transition cursor-pointer flex items-center justify-between gap-2"
-                >
-                  <div>
-                    <p className="text-xs font-extrabold text-amber-950">
-                      🎁 Pain Oil Offer: Buy 1 Get 1 Free @ ₹899
-                    </p>
-                    <p className="text-[11px] text-amber-800 mt-0.5">
-                      Use code <span className="font-mono font-bold">{BUILTIN_BOGO_CODE}</span> — Get 2 bottles for ₹899!
-                    </p>
-                  </div>
-                  <span className="shrink-0 text-[11px] font-black uppercase bg-amber-900 text-white px-2.5 py-1 rounded-lg">
-                    Apply
-                  </span>
-                </button>
-              )}
               <div className="flex border border-stone-300 overflow-hidden rounded-xl bg-white focus-within:border-emerald-600 transition">
                 <input
                   type="text"
-                  placeholder="Enter coupon code (e.g. BOGO)"
+                  placeholder="Enter coupon code"
                   value={couponCode}
+                  disabled={Boolean(appliedCoupon)}
                   onChange={(e) => setCouponCode(e.target.value)}
-                  className="w-full outline-hidden bg-transparent text-stone-600 text-sm px-4 py-3 uppercase"
+                  className="w-full outline-hidden bg-transparent text-stone-600 text-sm px-4 py-3 uppercase placeholder:normal-case disabled:opacity-75"
                 />
                 <button
                   type="button"
+                  disabled={Boolean(appliedCoupon && appliedCoupon === couponCode.trim().toUpperCase())}
                   onClick={handleApplyCoupon}
-                  className="bg-emerald-700 hover:bg-emerald-800 text-white px-6 font-bold text-xs uppercase tracking-wider transition cursor-pointer"
+                  className={`px-6 font-bold text-xs uppercase tracking-wider transition text-white ${
+                    appliedCoupon && appliedCoupon === couponCode.trim().toUpperCase()
+                      ? "bg-emerald-600 cursor-default"
+                      : "bg-emerald-700 hover:bg-emerald-800 cursor-pointer"
+                  }`}
                 >
-                  Apply
+                  {appliedCoupon && appliedCoupon === couponCode.trim().toUpperCase()
+                    ? "Applied ✓"
+                    : "Apply"}
                 </button>
               </div>
               {couponError && (
@@ -1379,39 +1368,28 @@ export const CartItems = ({ loading, products, setProducts }: PropType) => {
               <p className="text-slate-900 text-sm font-medium">
                 Do you have a promo code?
               </p>
-              {hasPainOilInCart && appliedCoupon !== BUILTIN_BOGO_CODE && (
-                <button
-                  type="button"
-                  onClick={() => applyCouponByCode(BUILTIN_BOGO_CODE)}
-                  className="w-full text-left p-2.5 rounded-lg bg-amber-50 hover:bg-amber-100/80 border border-amber-300 transition cursor-pointer flex items-center justify-between gap-2"
-                >
-                  <div>
-                    <p className="text-xs font-extrabold text-amber-950">
-                      🎁 Pain Oil Buy 1 Get 1 Free @ ₹899
-                    </p>
-                    <p className="text-[11px] text-amber-800">
-                      Tap to apply <span className="font-mono font-bold">{BUILTIN_BOGO_CODE}</span> (Get 2 Bottles!)
-                    </p>
-                  </div>
-                  <span className="shrink-0 text-[10px] font-black uppercase bg-amber-900 text-white px-2 py-1 rounded-md">
-                    Apply
-                  </span>
-                </button>
-              )}
               <div className="flex border border-emerald-600 overflow-hidden rounded-md">
                 <input
                   type="text"
-                  placeholder="Promo code (e.g. BOGO)"
+                  placeholder="Enter coupon code"
                   value={couponCode}
+                  disabled={Boolean(appliedCoupon)}
                   onChange={(e) => setCouponCode(e.target.value)}
-                  className="w-full outline-hidden bg-white text-slate-600 text-sm px-4 py-2.5 uppercase"
+                  className="w-full outline-hidden bg-white text-slate-600 text-sm px-4 py-2.5 uppercase placeholder:normal-case disabled:opacity-75"
                 />
                 <Button
                   type="button"
-                  className="flex items-center justify-center font-medium tracking-wide bg-emerald-700 hover:bg-emerald-800 px-4 text-sm text-white cursor-pointer"
+                  disabled={Boolean(appliedCoupon && appliedCoupon === couponCode.trim().toUpperCase())}
+                  className={`flex items-center justify-center font-medium tracking-wide px-4 text-sm text-white ${
+                    appliedCoupon && appliedCoupon === couponCode.trim().toUpperCase()
+                      ? "bg-emerald-600 cursor-default"
+                      : "bg-emerald-700 hover:bg-emerald-800 cursor-pointer"
+                  }`}
                   onClick={handleApplyCoupon}
                 >
-                  Apply
+                  {appliedCoupon && appliedCoupon === couponCode.trim().toUpperCase()
+                    ? "Applied ✓"
+                    : "Apply"}
                 </Button>
               </div>
               {couponError && (
