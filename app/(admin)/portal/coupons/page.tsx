@@ -23,8 +23,10 @@ import {
 interface CouponItem {
   _id: string;
   code: string;
-  discountType: "percentage" | "flat";
+  discountType: "percentage" | "flat" | "bogo";
   discountValue: number;
+  bogoPrice?: number;
+  applicableProductKeyword?: string;
   minOrderAmount: number;
   maxDiscount?: number | null;
   expiryDate?: string | null;
@@ -41,8 +43,10 @@ export default function AdminCouponsPage() {
 
   // Form State
   const [code, setCode] = useState("");
-  const [discountType, setDiscountType] = useState<"percentage" | "flat">("percentage");
+  const [discountType, setDiscountType] = useState<"percentage" | "flat" | "bogo">("percentage");
   const [discountValue, setDiscountValue] = useState<number | "">(10);
+  const [bogoPrice, setBogoPrice] = useState<number | "">(899);
+  const [applicableProductKeyword, setApplicableProductKeyword] = useState("pain");
   const [minOrderAmount, setMinOrderAmount] = useState<number | "">("");
   const [maxDiscount, setMaxDiscount] = useState<number | "">("");
   const [expiryDate, setExpiryDate] = useState("");
@@ -90,7 +94,9 @@ export default function AdminCouponsPage() {
       const res = await axios.post("/api/admin/coupons", {
         code: code.trim().toUpperCase(),
         discountType,
-        discountValue: Number(discountValue),
+        discountValue: discountType === "bogo" ? Number(bogoPrice || 899) : Number(discountValue),
+        bogoPrice: discountType === "bogo" ? Number(bogoPrice || 899) : undefined,
+        applicableProductKeyword: discountType === "bogo" ? applicableProductKeyword.trim() || "pain" : undefined,
         minOrderAmount: minOrderAmount ? Number(minOrderAmount) : 0,
         maxDiscount: maxDiscount ? Number(maxDiscount) : null,
         expiryDate: expiryDate || null,
@@ -257,33 +263,81 @@ export default function AdminCouponsPage() {
             {/* Discount Type */}
             <div className="space-y-1.5">
               <label className="text-xs font-bold text-stone-800">Discount Type</label>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-3 gap-2">
                 <button
                   type="button"
                   onClick={() => setDiscountType("percentage")}
-                  className={`py-2.5 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                  className={`py-2.5 px-2 rounded-xl border text-xs font-bold flex items-center justify-center gap-1 transition cursor-pointer ${
                     discountType === "percentage"
                       ? "border-emerald-700 bg-emerald-50 text-emerald-900"
                       : "border-stone-200 bg-stone-50 text-stone-600 hover:bg-stone-100"
                   }`}
                 >
-                  <Percent className="size-3.5" /> Percentage (%)
+                  <Percent className="size-3.5" /> %
                 </button>
                 <button
                   type="button"
                   onClick={() => setDiscountType("flat")}
-                  className={`py-2.5 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                  className={`py-2.5 px-2 rounded-xl border text-xs font-bold flex items-center justify-center gap-1 transition cursor-pointer ${
                     discountType === "flat"
                       ? "border-emerald-700 bg-emerald-50 text-emerald-900"
                       : "border-stone-200 bg-stone-50 text-stone-600 hover:bg-stone-100"
                   }`}
                 >
-                  <IndianRupee className="size-3.5" /> Flat (₹)
+                  <IndianRupee className="size-3.5" /> Flat
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDiscountType("bogo");
+                    if (!discountValue) setDiscountValue(899);
+                  }}
+                  className={`py-2.5 px-2 rounded-xl border text-xs font-bold flex items-center justify-center gap-1 transition cursor-pointer ${
+                    discountType === "bogo"
+                      ? "border-emerald-700 bg-emerald-50 text-emerald-900"
+                      : "border-stone-200 bg-stone-50 text-stone-600 hover:bg-stone-100"
+                  }`}
+                >
+                  🎁 BOGO
                 </button>
               </div>
             </div>
 
-            {/* Discount Value */}
+            {/* Discount Value or BOGO Price */}
+            {discountType === "bogo" ? (
+              <>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold text-stone-800 flex items-center gap-1">
+                    BOGO Bundle Price (₹ for 2) <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    min={1}
+                    placeholder="899"
+                    value={bogoPrice}
+                    onChange={(e) => {
+                      const v = e.target.value === "" ? "" : Number(e.target.value);
+                      setBogoPrice(v);
+                      setDiscountValue(v || 899);
+                    }}
+                    className="w-full font-bold px-4 py-2.5 rounded-xl border border-stone-300 focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20 focus:outline-hidden text-stone-900 text-sm"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold text-stone-800">
+                    Product Keyword Match
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="pain"
+                    value={applicableProductKeyword}
+                    onChange={(e) => setApplicableProductKeyword(e.target.value)}
+                    className="w-full px-4 py-2.5 rounded-xl border border-stone-300 focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20 focus:outline-hidden text-stone-900 text-sm"
+                  />
+                </div>
+              </>
+            ) : (
             <div className="space-y-1.5">
               <label className="text-xs font-bold text-stone-800 flex items-center gap-1">
                 {discountType === "percentage" ? "Discount Percentage (%)" : "Flat Discount (₹)"}
@@ -305,6 +359,7 @@ export default function AdminCouponsPage() {
                 </span>
               </div>
             </div>
+            )}
 
             {/* Min Order Value */}
             <div className="space-y-1.5">
@@ -436,9 +491,17 @@ export default function AdminCouponsPage() {
                       {/* Discount */}
                       <td className="py-4 px-6">
                         <span className="font-bold text-stone-900 text-sm">
-                          {c.discountType === "percentage" ? `${c.discountValue}% OFF` : `₹${c.discountValue} FLAT`}
+                          {c.discountType === "bogo"
+                            ? `BOGO @ ₹${c.bogoPrice || c.discountValue} (2 Units)`
+                            : c.discountType === "percentage"
+                            ? `${c.discountValue}% OFF`
+                            : `₹${c.discountValue} FLAT`}
                         </span>
-                        {c.maxDiscount ? (
+                        {c.discountType === "bogo" ? (
+                          <p className="text-[10px] text-emerald-700 font-semibold">
+                            Only on: &ldquo;{c.applicableProductKeyword || "pain"}&rdquo;
+                          </p>
+                        ) : c.maxDiscount ? (
                           <p className="text-[10px] text-stone-400">Max: ₹{c.maxDiscount}</p>
                         ) : null}
                       </td>

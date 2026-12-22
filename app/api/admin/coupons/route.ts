@@ -23,11 +23,17 @@ export async function POST(req: Request) {
       code,
       discountType = "percentage",
       discountValue,
+      bogoPrice = 899,
+      applicableProductKeyword = "pain",
       minOrderAmount = 0,
       maxDiscount = null,
       expiryDate = null,
       usageLimit = null,
     } = body;
+
+    if (discountType === "bogo") {
+      discountValue = Number(bogoPrice) || Number(discountValue) || 899;
+    }
 
     if (!code || !discountValue || discountValue <= 0) {
       return NextResponse.json(
@@ -50,6 +56,8 @@ export async function POST(req: Request) {
       code: cleanCode,
       discountType,
       discountValue: Number(discountValue),
+      bogoPrice: discountType === "bogo" ? Number(bogoPrice) || 899 : 899,
+      applicableProductKeyword: discountType === "bogo" ? (applicableProductKeyword || "pain").toString().trim() : "pain",
       minOrderAmount: Number(minOrderAmount) || 0,
       maxDiscount: maxDiscount ? Number(maxDiscount) : null,
       expiryDate: expiryDate ? new Date(expiryDate) : null,

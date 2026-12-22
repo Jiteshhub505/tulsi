@@ -13,6 +13,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import PlaceOrderButton from "@/components/payment/PlaceOrderButton";
 import LoginModal from "@/components/landing/LoginModal";
 import toast from "react-hot-toast";
+import { BUILTIN_BOGO_CODE, isPainOilProduct } from "@/lib/coupons/bogo";
 import {
   trackPurchase,
   trackViewCart,
@@ -95,10 +96,17 @@ export const CartItems = ({ loading, products, setProducts }: PropType) => {
     discountAmount: number;
     discountType?: string;
     discountValue?: number;
+    isBogo?: boolean;
+    bogoPrice?: number;
+    applicableProductKeyword?: string;
+    deliveredPainOilQty?: number;
+    freeQty?: number;
   } | null>(null);
   const [couponError, setCouponError] = useState("");
   const [placingOrder, setPlacingOrder] = useState(false);
   const [showCodConfirmModal, setShowCodConfirmModal] = useState(false);
+
+  const hasPainOilInCart = products.some((p) => isPainOilProduct(p));
 
   // 1️⃣ Calculate effective unit price & line total (10% OFF for 2+ quantity)
   const getItemUnitPrice = (p: ProductType) => {
@@ -227,41 +235,85 @@ export const CartItems = ({ loading, products, setProducts }: PropType) => {
     return () => window.removeEventListener("wallet-updated", handleWalletUpdate);
   }, []);
 
-  const handleApplyCoupon = async () => {
+  const clearCoupon = () => {
+    setAppliedCoupon(null);
+    setAppliedCouponData(null);
+    setCouponCode("");
     setCouponError("");
-    const code = couponCode.trim().toUpperCase();
+    if (typeof window !== "undefined") {
+      localStorage.removeItem("tulsiveda_applied_coupon");
+    }
+  };
+
+  const applyCouponByCode = async (rawCode: string, silent = false) => {
+    setCouponError("");
+    const code = rawCode.trim().toUpperCase();
     if (code === "") {
-      setAppliedCoupon(null);
-      setAppliedCouponData(null);
+      clearCoupon();
       return;
     }
     try {
-      const activePhone = shippingDetails.phone || (typeof window !== "undefined" ? localStorage.getItem("tulsiveda_user_phone") : "") || "";
+      const activePhone =
+        shippingDetails.phone ||
+        (typeof window !== "undefined" ? localStorage.getItem("tulsiveda_user_phone") : "") ||
+        "";
       const res = await axios.post("/api/coupons/validate", {
         code,
         subtotal,
         phone: activePhone,
+        items: products.map((p) => ({
+          productId: p.productId,
+          name: p.name,
+          price: p.price,
+          discountPrice: p.discountPrice,
+          quantity: p.quantity,
+        })),
       });
       if (res.data.success) {
+        setCouponCode(res.data.code);
         setAppliedCoupon(res.data.code);
         setAppliedCouponData(res.data);
-        trackCouponApply(res.data.code, true, res.data.discountAmount);
-        toast.success(res.data.message || `Coupon ${res.data.code} applied!`);
+        if (typeof window !== "undefined") {
+          localStorage.setItem("tulsiveda_applied_coupon", res.data.code);
+        }
+        if (!silent) {
+          trackCouponApply(res.data.code, true, res.data.discountAmount);
+          toast.success(res.data.message || `Coupon ${res.data.code} applied!`);
+        }
       } else {
-        trackCouponApply(code, false);
+        if (!silent) trackCouponApply(code, false);
         setCouponError(res.data.message || "Invalid coupon code");
         setAppliedCoupon(null);
         setAppliedCouponData(null);
       }
     } catch (err: any) {
       const msg = err.response?.data?.message || "Invalid coupon code";
-      trackCouponApply(code, false);
+      if (!silent) {
+        trackCouponApply(code, false);
+        toast.error(msg);
+      }
       setCouponError(msg);
       setAppliedCoupon(null);
       setAppliedCouponData(null);
-      toast.error(msg);
     }
   };
+
+  const handleApplyCoupon = async () => {
+    await applyCouponByCode(couponCode, false);
+  };
+
+  // Auto-apply coupon from URL query (?coupon=...) or localStorage once products load, and re-sync when cart quantities change
+  useEffect(() => {
+    if (loading || products.length === 0) return;
+    const urlCoupon = searchParams.get("coupon");
+    const savedCoupon =
+      typeof window !== "undefined" ? localStorage.getItem("tulsiveda_applied_coupon") : null;
+    const targetCode = appliedCoupon || urlCoupon || savedCoupon;
+    if (targetCode) {
+      applyCouponByCode(targetCode, true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, products]);
 
   const handlePhoneChange = async (phoneVal: string) => {
     setShippingDetails((prev) => ({ ...prev, phone: phoneVal }));
@@ -359,6 +411,9 @@ export const CartItems = ({ loading, products, setProducts }: PropType) => {
         trackPurchase(response.data.order, products);
         setOrderSuccess(response.data.order);
         setProducts([]);
+        if (typeof window !== "undefined") {
+          localStorage.removeItem("tulsiveda_applied_coupon");
+        }
         window.dispatchEvent(new Event("cart-updated"));
         if (userWallet && coinDiscount > 0) {
           setUserWallet((prev: any) =>
@@ -499,6 +554,9 @@ export const CartItems = ({ loading, products, setProducts }: PropType) => {
               trackPurchase(verifyRes.data.order, products);
               setOrderSuccess(verifyRes.data.order);
               setProducts([]);
+              if (typeof window !== "undefined") {
+                localStorage.removeItem("tulsiveda_applied_coupon");
+              }
               window.dispatchEvent(new Event("cart-updated"));
               if (userWallet && coinDiscount > 0) {
                 setUserWallet((prev: any) =>
@@ -932,20 +990,41 @@ export const CartItems = ({ loading, products, setProducts }: PropType) => {
               <ul className="text-stone-500 text-sm font-medium space-y-3">
                 <li className="flex justify-between">
                   <span>Total Items</span>
-                  <span className="text-stone-950 font-bold">{totalItems}</span>
+                  <span className="text-stone-950 font-bold">
+                    {totalItems + (appliedCouponData?.isBogo ? appliedCouponData.freeQty || 0 : 0)}
+                    {appliedCouponData?.isBogo && (appliedCouponData.freeQty || 0) > 0 && (
+                      <span className="ml-1.5 text-[11px] text-emerald-700 font-bold">
+                        (+{appliedCouponData.freeQty} FREE)
+                      </span>
+                    )}
+                  </span>
                 </li>
                 <li className="flex justify-between">
                   <span>Subtotal</span>
                   <span className="text-stone-950 font-bold">₹{subtotal.toLocaleString()}</span>
                 </li>
-                {appliedCoupon && couponDiscount > 0 && (
+                {appliedCoupon && appliedCouponData?.isBogo ? (
                   <li className="flex justify-between text-emerald-700 font-semibold">
                     <span>
-                      Coupon ({appliedCoupon}
-                      {appliedCouponData?.discountType === "percentage" ? ` - ${appliedCouponData.discountValue}% OFF` : ""})
+                      🎁 BOGO Offer ({appliedCoupon} • 2 Pain Oil @ ₹{appliedCouponData.bogoPrice || 899})
                     </span>
-                    <span>-₹{couponDiscount.toLocaleString()}</span>
+                    <span>
+                      {couponDiscount >= 0
+                        ? `-₹${couponDiscount.toLocaleString()}`
+                        : `+₹${Math.abs(couponDiscount).toLocaleString()}`}
+                    </span>
                   </li>
+                ) : (
+                  appliedCoupon &&
+                  couponDiscount > 0 && (
+                    <li className="flex justify-between text-emerald-700 font-semibold">
+                      <span>
+                        Coupon ({appliedCoupon}
+                        {appliedCouponData?.discountType === "percentage" ? ` - ${appliedCouponData.discountValue}% OFF` : ""})
+                      </span>
+                      <span>-₹{couponDiscount.toLocaleString()}</span>
+                    </li>
+                  )
                 )}
                 {coinDiscount > 0 && (
                   <li className="flex justify-between text-amber-800 font-semibold">
@@ -979,15 +1058,34 @@ export const CartItems = ({ loading, products, setProducts }: PropType) => {
             </div>
 
             {/* Promo Code Coupon */}
-            <div className="bg-white border border-stone-200/60 rounded-2xl p-6 shadow-xs space-y-4">
+            <div className="bg-white border border-stone-200/60 rounded-2xl p-6 shadow-xs space-y-3">
               <h4 className="text-xs font-semibold text-stone-900 uppercase tracking-wider">Apply Coupon</h4>
+              {hasPainOilInCart && appliedCoupon !== BUILTIN_BOGO_CODE && (
+                <button
+                  type="button"
+                  onClick={() => applyCouponByCode(BUILTIN_BOGO_CODE)}
+                  className="w-full text-left p-3 rounded-xl bg-amber-50 hover:bg-amber-100/80 border border-amber-300/80 transition cursor-pointer flex items-center justify-between gap-2"
+                >
+                  <div>
+                    <p className="text-xs font-extrabold text-amber-950">
+                      🎁 Pain Oil Offer: Buy 1 Get 1 Free @ ₹899
+                    </p>
+                    <p className="text-[11px] text-amber-800 mt-0.5">
+                      Use code <span className="font-mono font-bold">{BUILTIN_BOGO_CODE}</span> — Get 2 bottles for ₹899!
+                    </p>
+                  </div>
+                  <span className="shrink-0 text-[11px] font-black uppercase bg-amber-900 text-white px-2.5 py-1 rounded-lg">
+                    Apply
+                  </span>
+                </button>
+              )}
               <div className="flex border border-stone-300 overflow-hidden rounded-xl bg-white focus-within:border-emerald-600 transition">
                 <input
                   type="text"
-                  placeholder="Enter coupon code (e.g. KRISH10)"
+                  placeholder="Enter coupon code (e.g. BOGO)"
                   value={couponCode}
                   onChange={(e) => setCouponCode(e.target.value)}
-                  className="w-full outline-hidden bg-transparent text-stone-600 text-sm px-4 py-3"
+                  className="w-full outline-hidden bg-transparent text-stone-600 text-sm px-4 py-3 uppercase"
                 />
                 <button
                   type="button"
@@ -1001,7 +1099,20 @@ export const CartItems = ({ loading, products, setProducts }: PropType) => {
                 <p className="text-red-500 text-xs font-semibold">{couponError}</p>
               )}
               {appliedCoupon && (
-                <p className="text-emerald-700 text-xs font-semibold">Coupon applied: {appliedCoupon}</p>
+                <div className="flex items-center justify-between bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2">
+                  <p className="text-emerald-800 text-xs font-semibold">
+                    {appliedCouponData?.isBogo
+                      ? `🎁 ${appliedCoupon}: Buy 1 Get 1 Free applied (2 Bottles @ ₹${appliedCouponData.bogoPrice || 899})`
+                      : `Coupon applied: ${appliedCoupon}`}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={clearCoupon}
+                    className="text-[11px] font-bold text-red-600 hover:underline cursor-pointer"
+                  >
+                    Remove
+                  </button>
+                </div>
               )}
             </div>
           </div>
@@ -1077,7 +1188,10 @@ export const CartItems = ({ loading, products, setProducts }: PropType) => {
           <hr className="border-gray-300 mt-4 mb-8" />
 
           {products.map((p: ProductType, i: number) => {
-            const price = p.discountPrice ?? p.price;
+            const isBogoItem =
+              Boolean(appliedCouponData?.isBogo) &&
+              isPainOilProduct(p, appliedCouponData?.applicableProductKeyword);
+            const bogoUnitPrice = appliedCouponData?.bogoPrice || 899;
 
             return (
               <div key={i} className="bg-white sm:space-y-6 space-y-8">
@@ -1097,11 +1211,15 @@ export const CartItems = ({ loading, products, setProducts }: PropType) => {
                           {p.name}
                         </h4>
                       </Link>
-                      {p.quantity >= 2 && (
+                      {isBogoItem ? (
+                        <span className="inline-block mt-1 text-[11px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-md">
+                          🎁 BUY 1 GET 1 FREE ({p.quantity === 1 ? "1 + 1 FREE = 2 Bottles" : `${p.quantity} Bottles`} @ ₹{bogoUnitPrice})
+                        </span>
+                      ) : p.quantity >= 2 ? (
                         <span className="inline-block mt-1 text-[11px] font-bold text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-md">
                           🔥 10% Multi-Buy Discount Applied!
                         </span>
-                      )}
+                      ) : null}
 
                       <h6
                         onClick={() => {
@@ -1157,13 +1275,31 @@ export const CartItems = ({ loading, products, setProducts }: PropType) => {
 
                   {/* PRICE */}
                   <div className="sm:ml-auto text-right">
-                    <h4 className="text-[16px] font-bold text-slate-900">
-                      ₹{getItemLineTotal(p).toLocaleString()}
-                    </h4>
-                    {p.quantity >= 2 && (
-                      <span className="text-xs text-stone-400 line-through block">
-                        ₹{((p.discountPrice ?? p.price) * p.quantity).toLocaleString()}
-                      </span>
+                    {isBogoItem ? (
+                      <>
+                        <h4 className="text-[16px] font-bold text-emerald-800">
+                          ₹{(
+                            p.quantity === 1
+                              ? bogoUnitPrice
+                              : Math.floor(p.quantity / 2) * bogoUnitPrice +
+                                (p.quantity % 2) * (p.discountPrice ?? p.price)
+                          ).toLocaleString()}
+                        </h4>
+                        <span className="text-[11px] font-semibold text-emerald-700 block">
+                          {p.quantity === 1 ? "2 Bottles (1 + 1 FREE)" : `${p.quantity} Bottles (BOGO)`}
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <h4 className="text-[16px] font-bold text-slate-900">
+                          ₹{getItemLineTotal(p).toLocaleString()}
+                        </h4>
+                        {p.quantity >= 2 && (
+                          <span className="text-xs text-stone-400 line-through block">
+                            ₹{((p.discountPrice ?? p.price) * p.quantity).toLocaleString()}
+                          </span>
+                        )}
+                      </>
                     )}
                   </div>
                 </div>
@@ -1194,6 +1330,24 @@ export const CartItems = ({ loading, products, setProducts }: PropType) => {
                   -₹{totalDiscount}
                 </span>
               </li>
+              {appliedCoupon && appliedCouponData?.isBogo ? (
+                <li className="flex flex-wrap gap-4 text-sm text-emerald-700 font-bold">
+                  🎁 BOGO ({appliedCoupon} • 2 Bottles @ ₹{appliedCouponData.bogoPrice || 899})
+                  <span className="ml-auto">
+                    {couponDiscount >= 0
+                      ? `-₹${couponDiscount.toLocaleString()}`
+                      : `+₹${Math.abs(couponDiscount).toLocaleString()}`}
+                  </span>
+                </li>
+              ) : (
+                appliedCoupon &&
+                couponDiscount > 0 && (
+                  <li className="flex flex-wrap gap-4 text-sm text-emerald-700 font-bold">
+                    Coupon ({appliedCoupon})
+                    <span className="ml-auto">-₹{couponDiscount.toLocaleString()}</span>
+                  </li>
+                )
+              )}
               <li className="flex flex-wrap gap-4 text-sm">
                 Shipping{" "}
                 <span className="ml-auto text-green-900 font-semibold">
@@ -1201,7 +1355,7 @@ export const CartItems = ({ loading, products, setProducts }: PropType) => {
                 </span>
               </li>
               <li className="flex flex-wrap gap-4 text-sm text-slate-900">
-                Total <span className="ml-auto font-semibold">₹{total.toLocaleString()}</span>
+                Total <span className="ml-auto font-semibold">₹{Math.max(1, subtotalAfterCoupon).toLocaleString()}</span>
               </li>
             </ul>
 
@@ -1221,17 +1375,36 @@ export const CartItems = ({ loading, products, setProducts }: PropType) => {
                 </Button>
               </Link>
             </div>
-            <div className="mt-6">
-              <p className="text-slate-900 text-sm font-medium mb-2">
+            <div className="mt-6 space-y-3">
+              <p className="text-slate-900 text-sm font-medium">
                 Do you have a promo code?
               </p>
+              {hasPainOilInCart && appliedCoupon !== BUILTIN_BOGO_CODE && (
+                <button
+                  type="button"
+                  onClick={() => applyCouponByCode(BUILTIN_BOGO_CODE)}
+                  className="w-full text-left p-2.5 rounded-lg bg-amber-50 hover:bg-amber-100/80 border border-amber-300 transition cursor-pointer flex items-center justify-between gap-2"
+                >
+                  <div>
+                    <p className="text-xs font-extrabold text-amber-950">
+                      🎁 Pain Oil Buy 1 Get 1 Free @ ₹899
+                    </p>
+                    <p className="text-[11px] text-amber-800">
+                      Tap to apply <span className="font-mono font-bold">{BUILTIN_BOGO_CODE}</span> (Get 2 Bottles!)
+                    </p>
+                  </div>
+                  <span className="shrink-0 text-[10px] font-black uppercase bg-amber-900 text-white px-2 py-1 rounded-md">
+                    Apply
+                  </span>
+                </button>
+              )}
               <div className="flex border border-emerald-600 overflow-hidden rounded-md">
                 <input
                   type="text"
-                  placeholder="Promo code (e.g. KRISH10)"
+                  placeholder="Promo code (e.g. BOGO)"
                   value={couponCode}
                   onChange={(e) => setCouponCode(e.target.value)}
-                  className="w-full outline-hidden bg-white text-slate-600 text-sm px-4 py-2.5"
+                  className="w-full outline-hidden bg-white text-slate-600 text-sm px-4 py-2.5 uppercase"
                 />
                 <Button
                   type="button"
@@ -1243,6 +1416,22 @@ export const CartItems = ({ loading, products, setProducts }: PropType) => {
               </div>
               {couponError && (
                 <p className="text-red-500 font-bold mt-1 text-xs">{couponError}</p>
+              )}
+              {appliedCoupon && (
+                <div className="flex items-center justify-between bg-emerald-50 border border-emerald-200 rounded-md px-3 py-2">
+                  <p className="text-emerald-800 text-xs font-semibold">
+                    {appliedCouponData?.isBogo
+                      ? `🎁 ${appliedCoupon}: Buy 1 Get 1 Free applied (2 Bottles @ ₹${appliedCouponData.bogoPrice || 899})`
+                      : `Coupon applied: ${appliedCoupon}`}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={clearCoupon}
+                    className="text-[11px] font-bold text-red-600 hover:underline cursor-pointer"
+                  >
+                    Remove
+                  </button>
+                </div>
               )}
             </div>
           </div>

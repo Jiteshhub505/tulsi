@@ -5,8 +5,10 @@ const couponSchema = new Schema(
   {
     _id: { type: String, default: uuid },
     code: { type: String, required: true, uppercase: true, trim: true, unique: true },
-    discountType: { type: String, enum: ["percentage", "flat"], default: "percentage" },
+    discountType: { type: String, enum: ["percentage", "flat", "bogo"], default: "percentage" },
     discountValue: { type: Number, required: true, min: 1 },
+    bogoPrice: { type: Number, default: 899 },
+    applicableProductKeyword: { type: String, default: "pain" },
     minOrderAmount: { type: Number, default: 0 },
     maxDiscount: { type: Number, default: null },
     expiryDate: { type: Date, default: null },

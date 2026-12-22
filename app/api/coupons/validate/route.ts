@@ -1,97 +1,80 @@
 import { NextResponse } from "next/server";
 import connectDB from "@/db/mongoose";
-import { Coupon, Order } from "@/db/models";
+import { Cart, CartItem, Product } from "@/db/models";
+import { getCartUserId } from "@/lib/cart/getCartUserId";
+import { evaluateCartCoupon } from "@/lib/coupons/serverCoupon";
+import { CartLikeItem, getStandardUnitPrice } from "@/lib/coupons/bogo";
 
 export async function POST(req: Request) {
   await connectDB();
   try {
     const body = await req.json().catch(() => ({}));
-    const { code, subtotal = 0, phone = "" } = body;
+    const { code, subtotal = 0, phone = "", items: bodyItems } = body;
 
-    if (!code) {
-      return NextResponse.json({ success: false, message: "Please enter a coupon code" }, { status: 400 });
-    }
+    let items: CartLikeItem[] = Array.isArray(bodyItems) ? bodyItems : [];
+    let effectiveSubtotal = Number(subtotal) || 0;
 
-    const cleanCode = code.toString().trim().toUpperCase();
-    const cleanPhone = phone ? phone.toString().replace(/\D/g, "").slice(-10) : "";
-
-    // Check if phone already redeemed this coupon in orders
-    if (cleanPhone) {
-      const existingOrder = await Order.findOne({
-        couponCode: cleanCode,
-        "shippingDetails.phone": new RegExp(cleanPhone + "$"),
-        order_status: { $in: ["created", "paid"] },
-      });
-      if (existingOrder) {
-        return NextResponse.json({
-          success: false,
-          message: `Coupon '${cleanCode}' has already been used on mobile number +91 ${cleanPhone}. Each coupon is valid only once per phone number.`,
-        }, { status: 400 });
+    if (items.length === 0) {
+      const userId = await getCartUserId();
+      const cart = await Cart.findOne({ userId, status: "active" }).lean() as any;
+      if (cart) {
+        const cartId = cart.id || cart._id;
+        const cartItems = await CartItem.find({ cartId }).lean();
+        if (cartItems.length > 0) {
+          const products = await Product.find({
+            _id: { $in: cartItems.map((ci: any) => ci.productId) },
+          })
+            .select("name title price discountPrice")
+            .lean();
+          const byId = new Map(products.map((p: any) => [p._id || p.id, p]));
+          items = cartItems.map((ci: any) => {
+            const p: any = byId.get(ci.productId);
+            return {
+              productId: ci.productId,
+              name: p?.name,
+              title: p?.title,
+              price: p?.price ?? 0,
+              discountPrice: p?.discountPrice ?? null,
+              quantity: ci.quantity,
+            };
+          });
+          if (!effectiveSubtotal) {
+            effectiveSubtotal = items.reduce((sum, it) => {
+              const base = it.discountPrice ?? it.price;
+              return sum + getStandardUnitPrice(base, it.quantity) * it.quantity;
+            }, 0);
+          }
+        }
       }
     }
 
-    // Built-in fallback support for KRISH10 if not in database
-    if (cleanCode === "KRISH10") {
-      const discount = Math.round(Number(subtotal) * 0.1);
-      return NextResponse.json({
-        success: true,
-        code: "KRISH10",
-        discountType: "percentage",
-        discountValue: 10,
-        discountAmount: discount,
-        message: "Coupon 'KRISH10' applied (10% OFF)!",
-      });
-    }
+    const result = await evaluateCartCoupon({
+      code,
+      items,
+      subtotal: effectiveSubtotal,
+      phone,
+      incrementUsage: false,
+    });
 
-    const coupon = await Coupon.findOne({ code: cleanCode });
-    if (!coupon) {
-      return NextResponse.json({ success: false, message: `Coupon code '${cleanCode}' is invalid` }, { status: 400 });
-    }
-
-    if (!coupon.isActive) {
-      return NextResponse.json({ success: false, message: `Coupon '${cleanCode}' is currently disabled` }, { status: 400 });
-    }
-
-    if (coupon.expiryDate && new Date(coupon.expiryDate) < new Date()) {
-      return NextResponse.json({ success: false, message: `Coupon '${cleanCode}' has expired` }, { status: 400 });
-    }
-
-    if (cleanPhone && coupon.usedPhones && coupon.usedPhones.includes(cleanPhone)) {
-      return NextResponse.json({
-        success: false,
-        message: `Coupon '${cleanCode}' has already been used on mobile number +91 ${cleanPhone}. Each coupon is valid only once per phone number.`,
-      }, { status: 400 });
-    }
-
-    if (coupon.usageLimit && coupon.usedCount >= coupon.usageLimit) {
-      return NextResponse.json({ success: false, message: `Coupon '${cleanCode}' usage limit has been reached` }, { status: 400 });
-    }
-
-    if (coupon.minOrderAmount && Number(subtotal) < coupon.minOrderAmount) {
-      return NextResponse.json({
-        success: false,
-        message: `Minimum order amount of ₹${coupon.minOrderAmount} required for coupon '${cleanCode}'`,
-      }, { status: 400 });
-    }
-
-    let discountAmount = 0;
-    if (coupon.discountType === "percentage") {
-      let calculated = (Number(subtotal) * coupon.discountValue) / 100;
-      if (coupon.maxDiscount && calculated > coupon.maxDiscount) {
-        calculated = coupon.maxDiscount;
-      }
-      discountAmount = Math.round(calculated);
-    } else {
-      discountAmount = Math.min(Number(subtotal), coupon.discountValue);
+    if (!result.valid) {
+      return NextResponse.json(
+        { success: false, message: result.message },
+        { status: result.status || 400 }
+      );
     }
 
     return NextResponse.json({
       success: true,
-      code: coupon.code,
-      discountType: coupon.discountType,
-      discountValue: coupon.discountValue,
-      discountAmount,
-      message: `Coupon '${coupon.code}' applied successfully (-₹${discountAmount})!`,
+      code: result.code,
+      discountType: result.discountType,
+      discountValue: result.discountValue,
+      discountAmount: result.discountAmount,
+      isBogo: result.isBogo,
+      bogoPrice: result.bogoPrice,
+      applicableProductKeyword: result.applicableProductKeyword,
+      deliveredPainOilQty: result.deliveredPainOilQty,
+      freeQty: result.freeQty,
+      message: result.message,
     });
   } catch (error: any) {
     console.error("VALIDATE_COUPON_ERROR", error);

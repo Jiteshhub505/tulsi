@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Plus, Minus, Trash2, Loader2, ShoppingBag } from "lucide-react";
+import { Plus, Minus, Trash2, Loader2, ShoppingBag, Tag } from "lucide-react";
 import axios from "axios";
 import { useDebouncedCallback } from "use-debounce";
 import PlaceOrderButton from "@/components/payment/PlaceOrderButton";
@@ -10,6 +10,8 @@ import { SheetContent, SheetHeader, SheetTitle, SheetClose } from "@/components/
 import { Separator } from "@/components/ui/separator";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import toast from "react-hot-toast";
+import { BUILTIN_BOGO_CODE, isPainOilProduct } from "@/lib/coupons/bogo";
 
 export type ProductType = {
   cartItemId: string;
@@ -33,6 +35,17 @@ export default function CartDrawer() {
   const { t, translateText } = useLanguage();
   const [products, setProducts] = useState<ProductType[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const [couponCode, setCouponCode] = useState("");
+  const [appliedCoupon, setAppliedCoupon] = useState<string | null>(null);
+  const [appliedCouponData, setAppliedCouponData] = useState<{
+    code: string;
+    discountAmount: number;
+    isBogo?: boolean;
+    bogoPrice?: number;
+    applicableProductKeyword?: string;
+    freeQty?: number;
+  } | null>(null);
+  const [couponError, setCouponError] = useState("");
   const router = useRouter();
 
   const fetchCart = async () => {
@@ -134,6 +147,7 @@ export default function CartDrawer() {
   };
 
   const subtotal = products.reduce((sum, p) => sum + getItemLineTotal(p), 0);
+  const hasPainOilInCart = products.some((p) => isPainOilProduct(p));
 
   const multiBuySavings = products.reduce((sum, p) => {
     if (p.quantity >= 2) {
@@ -143,7 +157,75 @@ export default function CartDrawer() {
     return sum;
   }, 0);
 
-  const total = subtotal;
+  const couponDiscount = appliedCouponData ? appliedCouponData.discountAmount : 0;
+  const total = Math.max(1, subtotal - couponDiscount);
+
+  const clearDrawerCoupon = () => {
+    setAppliedCoupon(null);
+    setAppliedCouponData(null);
+    setCouponCode("");
+    setCouponError("");
+    if (typeof window !== "undefined") {
+      localStorage.removeItem("tulsiveda_applied_coupon");
+    }
+  };
+
+  const applyDrawerCoupon = async (rawCode: string, silent = false) => {
+    setCouponError("");
+    const code = rawCode.trim().toUpperCase();
+    if (!code) {
+      clearDrawerCoupon();
+      return;
+    }
+    try {
+      const activePhone =
+        (typeof window !== "undefined" ? localStorage.getItem("tulsiveda_user_phone") : "") || "";
+      const res = await axios.post("/api/coupons/validate", {
+        code,
+        subtotal,
+        phone: activePhone,
+        items: products.map((p) => ({
+          productId: p.productId,
+          name: p.name,
+          price: p.price,
+          discountPrice: p.discountPrice,
+          quantity: p.quantity,
+        })),
+      });
+      if (res.data.success) {
+        setCouponCode(res.data.code);
+        setAppliedCoupon(res.data.code);
+        setAppliedCouponData(res.data);
+        if (typeof window !== "undefined") {
+          localStorage.setItem("tulsiveda_applied_coupon", res.data.code);
+        }
+        if (!silent) {
+          toast.success(res.data.message || `Coupon ${res.data.code} applied!`);
+        }
+      } else {
+        setCouponError(res.data.message || "Invalid coupon code");
+        setAppliedCoupon(null);
+        setAppliedCouponData(null);
+      }
+    } catch (err: any) {
+      const msg = err.response?.data?.message || "Invalid coupon code";
+      setCouponError(msg);
+      setAppliedCoupon(null);
+      setAppliedCouponData(null);
+      if (!silent) toast.error(msg);
+    }
+  };
+
+  useEffect(() => {
+    if (loading || products.length === 0) return;
+    const saved =
+      typeof window !== "undefined" ? localStorage.getItem("tulsiveda_applied_coupon") : null;
+    const target = appliedCoupon || saved;
+    if (target) {
+      applyDrawerCoupon(target, true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, products]);
 
   return (
     <SheetContent className="flex flex-col h-full w-full sm:w-[400px] md:w-[480px] p-5 sm:p-6 bg-white dark:bg-zinc-950 border-l border-zinc-150 dark:border-zinc-800">
@@ -202,11 +284,16 @@ export default function CartDrawer() {
                         </h4>
                       </Link>
                     </SheetClose>
-                    {p.quantity >= 2 && (
+                    {appliedCouponData?.isBogo &&
+                    isPainOilProduct(p, appliedCouponData.applicableProductKeyword) ? (
+                      <span className="inline-block mt-1 text-[10px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">
+                        🎁 BOGO Applied: {p.quantity === 1 ? "2 Bottles (1 + 1 FREE)" : `${p.quantity} Bottles`} @ ₹{appliedCouponData.bogoPrice || 899}
+                      </span>
+                    ) : p.quantity >= 2 ? (
                       <span className="inline-block mt-1 text-[10px] font-bold text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-md">
                         🔥 10% Multi-Buy Discount
                       </span>
-                    )}
+                    ) : null}
                     <div className="flex items-center gap-2 mt-1.5">
                       <span className="text-zinc-900 dark:text-zinc-50 font-bold text-base">
                         ₹{lineTotal.toLocaleString()}
@@ -257,8 +344,65 @@ export default function CartDrawer() {
 
           <Separator />
 
+          {/* Coupon Code Section */}
+          <div className="pt-3 space-y-2">
+            {hasPainOilInCart && appliedCoupon !== BUILTIN_BOGO_CODE && (
+              <button
+                type="button"
+                onClick={() => applyDrawerCoupon(BUILTIN_BOGO_CODE)}
+                className="w-full text-left p-2.5 rounded-xl bg-amber-50 hover:bg-amber-100/80 border border-amber-300 transition cursor-pointer flex items-center justify-between gap-2"
+              >
+                <div>
+                  <p className="text-[11px] font-extrabold text-amber-950">
+                    🎁 Pain Oil: Buy 1 Get 1 Free @ ₹899
+                  </p>
+                  <p className="text-[10px] text-amber-800">
+                    Tap to apply <span className="font-mono font-bold">{BUILTIN_BOGO_CODE}</span> (Get 2 Bottles!)
+                  </p>
+                </div>
+                <span className="shrink-0 text-[10px] font-black uppercase bg-amber-900 text-white px-2 py-1 rounded-md">
+                  Apply
+                </span>
+              </button>
+            )}
+            <div className="flex items-center gap-1.5 border border-zinc-200 dark:border-zinc-700 rounded-xl overflow-hidden bg-zinc-50 dark:bg-zinc-900 px-2.5 py-1">
+              <Tag className="size-3.5 text-emerald-700 shrink-0" />
+              <input
+                type="text"
+                placeholder="Coupon code (e.g. BOGO)"
+                value={couponCode}
+                onChange={(e) => setCouponCode(e.target.value)}
+                className="w-full bg-transparent text-xs py-1.5 outline-hidden uppercase text-zinc-800 dark:text-zinc-100"
+              />
+              <button
+                type="button"
+                onClick={() => applyDrawerCoupon(couponCode)}
+                className="shrink-0 bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-bold px-3 py-1.5 rounded-lg uppercase cursor-pointer"
+              >
+                Apply
+              </button>
+            </div>
+            {couponError && <p className="text-[11px] font-semibold text-red-500">{couponError}</p>}
+            {appliedCoupon && (
+              <div className="flex items-center justify-between bg-emerald-50 border border-emerald-200 rounded-lg px-2.5 py-1.5">
+                <span className="text-[11px] font-semibold text-emerald-800">
+                  {appliedCouponData?.isBogo
+                    ? `🎁 ${appliedCoupon}: 2 Pain Oil @ ₹${appliedCouponData.bogoPrice || 899}`
+                    : `Applied: ${appliedCoupon}`}
+                </span>
+                <button
+                  type="button"
+                  onClick={clearDrawerCoupon}
+                  className="text-[10px] font-bold text-red-600 hover:underline cursor-pointer"
+                >
+                  Remove
+                </button>
+              </div>
+            )}
+          </div>
+
           {/* Cart Summary & Checkout */}
-          <div className="pt-4 space-y-4 bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-50">
+          <div className="pt-3 space-y-4 bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-50">
             <div className="space-y-1.5 text-sm font-medium text-zinc-500 dark:text-zinc-400">
               <div className="flex justify-between">
                 <span>{t("Subtotal")}</span>
@@ -268,6 +412,20 @@ export default function CartDrawer() {
                 <div className="flex justify-between text-emerald-700 font-bold text-xs">
                   <span>10% Multi-Buy Discount</span>
                   <span>-₹{multiBuySavings.toLocaleString()}</span>
+                </div>
+              )}
+              {appliedCoupon && (
+                <div className="flex justify-between text-emerald-700 font-bold text-xs">
+                  <span>
+                    {appliedCouponData?.isBogo
+                      ? `🎁 BOGO (${appliedCoupon})`
+                      : `Coupon (${appliedCoupon})`}
+                  </span>
+                  <span>
+                    {couponDiscount >= 0
+                      ? `-₹${couponDiscount.toLocaleString()}`
+                      : `+₹${Math.abs(couponDiscount).toLocaleString()}`}
+                  </span>
                 </div>
               )}
               <div className="flex justify-between">

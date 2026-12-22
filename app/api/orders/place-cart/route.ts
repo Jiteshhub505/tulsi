@@ -1,6 +1,8 @@
 import connectDB from "@/db/mongoose";
 import { Cart, CartItem, Order, OrderItem, Product } from "@/db/models";
 import { getCartUserId } from "@/lib/cart/getCartUserId";
+import { evaluateCartCoupon } from "@/lib/coupons/serverCoupon";
+import { getEffectiveDeliveredQuantity, getStandardUnitPrice } from "@/lib/coupons/bogo";
 
 export const POST = async (req: Request) => {
   await connectDB();
@@ -41,68 +43,53 @@ export const POST = async (req: Request) => {
       products.map((p) => [p.id, p.discountPrice ?? p.price]),
     );
 
+    const productsById = new Map(products.map((p) => [p.id, p]));
+
+    const cartItemsWithMeta = cartItems.map((item) => {
+      const p: any = productsById.get(item.productId);
+      return {
+        productId: item.productId,
+        name: p?.name,
+        title: p?.title,
+        price: p?.price ?? 0,
+        discountPrice: p?.discountPrice ?? null,
+        quantity: item.quantity,
+      };
+    });
+
     // Calculate subtotal (with 10% multi-buy discount for quantity >= 2)
-    const subtotal = products.reduce((sum, p) => {
-      const item = cartItems.find((ci) => ci.productId === p.id);
-      const quantity = item ? item.quantity : 0;
-      const basePrice = p.discountPrice ?? p.price;
-      const effectiveUnitPrice = quantity >= 2 ? Math.round(basePrice * 0.9) : basePrice;
-      return sum + effectiveUnitPrice * quantity;
+    const subtotal = cartItemsWithMeta.reduce((sum, item) => {
+      const basePrice = item.discountPrice ?? item.price;
+      const effectiveUnitPrice = getStandardUnitPrice(basePrice, item.quantity);
+      return sum + effectiveUnitPrice * item.quantity;
     }, 0);
 
     // Apply Coupon
     const safeCoupon = typeof couponCode === "string" ? couponCode.trim().toUpperCase() : "";
     let discount = 0;
+    let isBogoCoupon = false;
+    let bogoKeyword: string | undefined;
     const phone = shippingDetails?.phone || "";
     const cleanPhone = phone.replace(/\D/g, "").slice(-10);
 
-    if (safeCoupon && cleanPhone) {
-      const existingOrderWithCoupon = await Order.findOne({
-        couponCode: safeCoupon,
-        "shippingDetails.phone": new RegExp(cleanPhone + "$"),
-        order_status: { $in: ["created", "paid"] },
+    if (safeCoupon) {
+      const couponResult = await evaluateCartCoupon({
+        code: safeCoupon,
+        items: cartItemsWithMeta,
+        subtotal,
+        phone: cleanPhone,
+        incrementUsage: true,
       });
-      if (existingOrderWithCoupon) {
+      if (!couponResult.valid) {
         return Response.json({
-          status: 400,
-          message: `Coupon '${safeCoupon}' has already been redeemed on mobile number +91 ${cleanPhone}. Each coupon can only be used once per phone number.`,
+          status: couponResult.status || 400,
+          message: couponResult.message,
           success: false,
         });
       }
-    }
-
-    if (safeCoupon === "KRISH10") {
-      discount = Math.round(subtotal * 0.1);
-    } else if (safeCoupon) {
-      const CouponModel = (await import("@/db/models")).Coupon;
-      const foundCoupon = await CouponModel.findOne({ code: safeCoupon, isActive: true });
-      if (foundCoupon) {
-        if (cleanPhone && foundCoupon.usedPhones && foundCoupon.usedPhones.includes(cleanPhone)) {
-          return Response.json({
-            status: 400,
-            message: `Coupon '${safeCoupon}' has already been redeemed on mobile number +91 ${cleanPhone}. Each coupon can only be used once per phone number.`,
-            success: false,
-          });
-        }
-        const notExpired = !foundCoupon.expiryDate || new Date(foundCoupon.expiryDate) >= new Date();
-        const minOrderMet = !foundCoupon.minOrderAmount || subtotal >= foundCoupon.minOrderAmount;
-        const limitNotReached = !foundCoupon.usageLimit || foundCoupon.usedCount < foundCoupon.usageLimit;
-        if (notExpired && minOrderMet && limitNotReached) {
-          if (foundCoupon.discountType === "percentage") {
-            let calc = (subtotal * foundCoupon.discountValue) / 100;
-            if (foundCoupon.maxDiscount && calc > foundCoupon.maxDiscount) {
-              calc = foundCoupon.maxDiscount;
-            }
-            discount = Math.round(calc);
-          } else {
-            discount = Math.min(subtotal, foundCoupon.discountValue);
-          }
-          await CouponModel.findByIdAndUpdate(foundCoupon._id, {
-            $inc: { usedCount: 1 },
-            ...(cleanPhone ? { $addToSet: { usedPhones: cleanPhone } } : {}),
-          });
-        }
-      }
+      discount = couponResult.discountAmount;
+      isBogoCoupon = Boolean(couponResult.isBogo);
+      bogoKeyword = couponResult.applicableProductKeyword;
     }
     const subtotalAfterCoupon = subtotal - discount;
 
@@ -146,23 +133,23 @@ export const POST = async (req: Request) => {
     });
 
     // Update wallet, order items, inventory stock, and cart status in parallel
+    const resolvedOrderItems = cartItemsWithMeta.map((item) => ({
+      order_id: orderId,
+      product_id: item.productId,
+      price: priceById.get(item.productId) ?? 0,
+      quantity: getEffectiveDeliveredQuantity(item, isBogoCoupon, bogoKeyword),
+    }));
+
     const postOrderTasks: Promise<unknown>[] = [
-      OrderItem.insertMany(
-        cartItems.map((item) => ({
-          order_id: orderId,
-          product_id: item.productId,
-          price: priceById.get(item.productId) ?? 0,
-          quantity: item.quantity,
-        }))
-      ),
+      OrderItem.insertMany(resolvedOrderItems),
       Cart.updateOne({ _id: cart.id }, { $set: { status: "completed" } }),
     ];
 
-    const stockBulkOps = cartItems
-      .filter((item) => item.productId && item.quantity > 0)
+    const stockBulkOps = resolvedOrderItems
+      .filter((item) => item.product_id && item.quantity > 0)
       .map((item) => ({
         updateOne: {
-          filter: { _id: item.productId },
+          filter: { _id: item.product_id },
           update: { $inc: { inStock: -item.quantity } },
         },
       }));
@@ -203,13 +190,7 @@ export const POST = async (req: Request) => {
     // Automatically push to Shiprocket in background
     try {
       const { syncOrderToShiprocket } = await import("@/lib/shiprocket");
-      const mappedOrderItems = cartItems.map((item) => ({
-        order_id: orderId,
-        product_id: item.productId,
-        price: priceById.get(item.productId) ?? 0,
-        quantity: item.quantity,
-      }));
-      syncOrderToShiprocket(order, mappedOrderItems, products)
+      syncOrderToShiprocket(order, resolvedOrderItems, products)
         .then(async (shiprocketRes) => {
           if (shiprocketRes && (shiprocketRes.order_id || shiprocketRes.shipment_id)) {
             order.shiprocket = {
