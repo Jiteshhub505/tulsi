@@ -93,11 +93,19 @@ export default function Products({ initialProducts = [] }: ProductsProps) {
           (p: Product) => p.inStock === null || p.inStock > 0
         );
         const sortedList = [...inStockProducts].reverse();
-        return sortedList.length > 0 ? sortedList : [...fetchedProducts].reverse();
+        const base = sortedList.length > 0 ? sortedList : [...fetchedProducts].reverse();
+        const isPainOil = (p: Product) => p.name.toLowerCase().includes("pain") || p.name.toLowerCase().includes("oil");
+        return [...base].sort((a, b) => (isPainOil(a) ? -1 : isPainOil(b) ? 1 : 0));
       }
       return [];
     },
-    initialData: initialProducts.length > 0 ? initialProducts : undefined,
+    initialData:
+      initialProducts.length > 0
+        ? [...initialProducts].sort((a, b) => {
+            const isPainOil = (p: Product) => p.name.toLowerCase().includes("pain") || p.name.toLowerCase().includes("oil");
+            return isPainOil(a) ? -1 : isPainOil(b) ? 1 : 0;
+          })
+        : undefined,
     staleTime: 10 * 60 * 1000,
     gcTime: 30 * 60 * 1000,
   });

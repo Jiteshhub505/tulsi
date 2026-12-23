@@ -13,13 +13,16 @@ export async function GET(req: Request) {
     const session = await getServerSession(authOptions);
     //@ts-ignore
     const id = session?.user?.id;
+    //@ts-ignore
+    const sessionPhone = (session?.user?.phone || "").replace(/\D/g, "").slice(-10);
+    const effectivePhone = phoneParam || sessionPhone;
 
     const orConditions: any[] = [];
     if (id && id !== GUEST_USER_ID) {
       orConditions.push({ user_id: id });
     }
-    if (phoneParam) {
-      orConditions.push({ "shippingDetails.phone": new RegExp(phoneParam + "$") });
+    if (effectivePhone) {
+      orConditions.push({ "shippingDetails.phone": new RegExp(effectivePhone + "$") });
     }
     if (orConditions.length === 0) {
       orConditions.push({ user_id: GUEST_USER_ID });

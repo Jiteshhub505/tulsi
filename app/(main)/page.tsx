@@ -1,14 +1,16 @@
+import dynamic from "next/dynamic";
 import Hero from "@/components/landing/Hero";
-import BogoLiveBanner from "@/components/landing/BogoLiveBanner";
-import Testimonial from "@/components/landing/Testimonial";
 import Products from "@/components/landing/Products";
-import TulsiCoinsBanner from "@/components/landing/TulsiCoinsBanner";
-import Features from "@/components/landing/Features";
-import WhyChooseUs from "@/components/landing/WhyChooseUs";
-import HeroFIlterProducts from "@/components/landing/HeroFIlterProducts";
 import WavyBanner from "@/components/landing/WavyBanner";
-import PromoBanner from "@/components/landing/PromoBanner";
+import BogoLiveBanner from "@/components/landing/BogoLiveBanner";
 import { getLandingProducts } from "@/lib/products/getLandingProducts";
+
+const TulsiCoinsBanner = dynamic(() => import("@/components/landing/TulsiCoinsBanner"));
+const PromoBanner = dynamic(() => import("@/components/landing/PromoBanner"));
+const HeroFIlterProducts = dynamic(() => import("@/components/landing/HeroFIlterProducts"));
+const Features = dynamic(() => import("@/components/landing/Features"));
+const WhyChooseUs = dynamic(() => import("@/components/landing/WhyChooseUs"));
+const Testimonial = dynamic(() => import("@/components/landing/Testimonial"));
 
 export const revalidate = 60; // ISR cache revalidation every 60s for ultra-fast production delivery
 
@@ -21,13 +23,13 @@ export default async function Home() {
 
   return (
     <div>
-      <Hero />
+      <Hero products={products} />
       <WavyBanner />
       <Products initialProducts={products} />
       <BogoLiveBanner product={painOilProduct} />
-      <TulsiCoinsBanner />
       <PromoBanner />
       <HeroFIlterProducts />
+      <TulsiCoinsBanner />
       <Features />
       <WhyChooseUs />
       <Testimonial />

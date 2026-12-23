@@ -107,8 +107,8 @@ export const POST = async (req: Request) => {
           order_status: { $in: ["created", "paid"] },
         }),
       ]);
-      wallet = foundWallet;
-      if (priorOrders >= 1 && coinsToUse > 0 && wallet && wallet.balance >= coinsToUse) {
+      wallet = foundWallet || (await CoinWallet.create({ phone: cleanPhone, balance: 0, totalEarned: 0, totalSpent: 0, history: [] }));
+      if (priorOrders >= 1 && coinsToUse > 0 && wallet.balance >= coinsToUse) {
         coinDiscount = Math.min(coinsToUse, Math.floor(subtotalAfterCoupon * 0.5));
         validatedCoinsUsed = coinDiscount;
       }

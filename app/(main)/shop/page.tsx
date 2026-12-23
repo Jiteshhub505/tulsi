@@ -360,6 +360,14 @@ function ShopPageContent() {
       case "name":
         list.sort((a, b) => a.name.localeCompare(b.name));
         break;
+      default: {
+        const isPainOil = (p: Product) => {
+          const text = `${p.name} ${p.title ?? ""}`.toLowerCase();
+          return text.includes("pain") || text.includes("oil");
+        };
+        list.sort((a, b) => (isPainOil(a) ? -1 : isPainOil(b) ? 1 : 0));
+        break;
+      }
     }
 
     return list;

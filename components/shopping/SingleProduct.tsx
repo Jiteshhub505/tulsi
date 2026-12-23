@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
 import he from "he";
@@ -46,8 +47,8 @@ import { isFavorite, toggleFavorite } from "@/lib/favorites";
 import { useLanguage } from "@/context/language-context";
 import { BUILTIN_BOGO_CODE, isPainOilProduct } from "@/lib/coupons/bogo";
 import SingleProductSkeleton from "./SingleProductSkeleton";
-import ProductReviews from "./ProductReviews";
-import VideoReviewsCarousel from "./VideoReviewsCarousel";
+const ProductReviews = dynamic(() => import("./ProductReviews"));
+const VideoReviewsCarousel = dynamic(() => import("./VideoReviewsCarousel"));
 import {
   trackViewItem,
   trackAddToCart,

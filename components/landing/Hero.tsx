@@ -7,6 +7,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { ChevronLeft, ChevronRight, ArrowRight } from "lucide-react";
 import { useLanguage } from "@/context/language-context";
 import { trackButtonClick } from "@/lib/gtm";
+import type { LandingProduct } from "@/lib/products/getLandingProducts";
 import bogoOfferImage from "@/public/bogooill.png";
 import newMob1 from "@/public/newmob1.webp";
 import newMob2 from "@/public/newmob2.webp";
@@ -27,42 +28,49 @@ const slides = [
     desktopImage: bogoOfferImage,
     mobileImage: newMob1,
     alt: "BOGO Offer - Buy One Get One",
+    keywords: ["pain", "oil", "ayur shakti"],
   },
   {
     id: 1,
     desktopImage: hero1Desktop,
     mobileImage: newMob5,
     alt: "Piles Care - Relief, Comfort, Freedom",
+    keywords: ["piles"],
   },
   {
     id: 2,
     desktopImage: hero2Desktop,
     mobileImage: newMob6,
     alt: "Pure Shilajit - Vitality and Vigor",
+    keywords: ["shilajit"],
   },
   {
     id: 3,
     desktopImage: hero3Desktop,
     mobileImage: newMob7,
     alt: "Veda Shakti - Natural Power, Stronger You",
+    keywords: ["veda shakti", "veda"],
   },
   {
     id: 4,
     desktopImage: hero4Desktop,
     mobileImage: newMob3,
     alt: "Iron Liver - Daily Liver and Digestive Care",
+    keywords: ["liver", "iron"],
   },
   {
     id: 6,
     desktopImage: hero6Desktop,
     mobileImage: newMob2,
     alt: "Ayur Shakti - Joint and Muscle Massage",
+    keywords: ["pain", "oil", "ayur shakti"],
   },
   {
     id: 7,
     desktopImage: hero4Desktop,
     mobileImage: newMob4,
     alt: "Kidney Powder - Everyday Kidney Care",
+    keywords: ["kidney"],
   },
 ];
 
@@ -83,9 +91,17 @@ const slideVariants = {
   }),
 };
 
-export default function Hero() {
+export default function Hero({ products = [] }: { products?: LandingProduct[] }) {
   const { t } = useLanguage();
   const [[current, direction], setPage] = useState([0, 1]);
+
+  const matchedSlideProduct = products.find((p) => {
+    const text = `${p.name} ${p.title ?? ""}`.toLowerCase();
+    return slides[current].keywords.some((kw) => text.includes(kw));
+  });
+  const currentProductHref = matchedSlideProduct?.id
+    ? `/shop/${matchedSlideProduct.id}`
+    : "/shop";
 
   const nextSlide = useCallback(() => {
     setPage(([prev]) => [prev === slides.length - 1 ? 0 : prev + 1, 1]);
@@ -161,6 +177,7 @@ export default function Hero() {
                 alt={slides[current].alt}
                 fill
                 priority={current === 0}
+                fetchPriority={current === 0 ? "high" : "auto"}
                 sizes="100vw"
                 className="object-cover object-top"
               />
@@ -172,6 +189,7 @@ export default function Hero() {
                 alt={slides[current].alt}
                 fill
                 priority={current === 0}
+                fetchPriority={current === 0 ? "high" : "auto"}
                 sizes="100vw"
                 className="object-cover object-center"
               />
@@ -181,12 +199,12 @@ export default function Hero() {
           {/* Interactive Button Overlay */}
           <div className="absolute left-1/2 -translate-x-1/2 md:left-[8%] md:translate-x-0 top-[33%] xs:top-[34%] sm:top-[36%] md:top-[63%] bottom-auto flex flex-row items-center gap-3 sm:gap-4 md:gap-6 z-10 w-max pointer-events-auto">
             <Link
-              href="/shop"
+              href={currentProductHref}
               onClick={() =>
                 trackButtonClick({
                   button_name: "hero_shop_now",
                   button_location: "hero_banner",
-                  link_url: "/shop",
+                  link_url: currentProductHref,
                   click_text: "Shop Now",
                 })
               }
@@ -266,14 +284,17 @@ export default function Hero() {
         ))}
       </div>
 
-      {/* Invisible In-Memory Preload Container for all slides (Ensures 0ms decode & NO white screen) */}
+      {/* Preload only the upcoming slide lazily so initial page load stays fast */}
       <div aria-hidden="true" className="hidden">
-        {slides.map((s) => (
-          <React.Fragment key={`preload-${s.id}`}>
-            <Image src={s.desktopImage} alt="" width={1} height={1} priority sizes="100vw" />
-            <Image src={s.mobileImage} alt="" width={1} height={1} priority sizes="100vw" />
-          </React.Fragment>
-        ))}
+        {(() => {
+          const next = slides[(current + 1) % slides.length];
+          return (
+            <React.Fragment key={`preload-${next.id}`}>
+              <Image src={next.desktopImage} alt="" width={1} height={1} sizes="100vw" />
+              <Image src={next.mobileImage} alt="" width={1} height={1} sizes="100vw" />
+            </React.Fragment>
+          );
+        })()}
       </div>
     </section>
   );

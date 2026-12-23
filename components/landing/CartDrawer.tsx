@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Plus, Minus, Trash2, Loader2, ShoppingBag } from "lucide-react";
+import { Plus, Minus, Trash2, Loader2, ShoppingBag, Sparkles, X } from "lucide-react";
 import axios from "axios";
 import { useDebouncedCallback } from "use-debounce";
 import PlaceOrderButton from "@/components/payment/PlaceOrderButton";
@@ -296,9 +296,21 @@ export default function CartDrawer() {
                     ) : null}
                     <div className="flex items-center gap-2 mt-1.5">
                       <span className="text-zinc-900 dark:text-zinc-50 font-bold text-base">
-                        ₹{lineTotal.toLocaleString()}
+                        ₹{(
+                          appliedCouponData?.isBogo &&
+                          isPainOilProduct(p, appliedCouponData.applicableProductKeyword)
+                            ? p.quantity <= 2
+                              ? appliedCouponData.bogoPrice || 899
+                              : (appliedCouponData.bogoPrice || 899) + basePrice * (p.quantity - 2)
+                            : lineTotal
+                        ).toLocaleString()}
                       </span>
-                      {p.quantity >= 2 ? (
+                      {appliedCouponData?.isBogo &&
+                      isPainOilProduct(p, appliedCouponData.applicableProductKeyword) ? (
+                        <span className="line-through text-zinc-400 text-xs">
+                          ₹{(p.price * Math.max(2, p.quantity)).toLocaleString()}
+                        </span>
+                      ) : p.quantity >= 2 ? (
                         <span className="line-through text-zinc-400 text-xs">
                           ₹{(basePrice * p.quantity).toLocaleString()}
                         </span>
@@ -344,12 +356,72 @@ export default function CartDrawer() {
 
           <Separator />
 
+          {/* Available Coupon / Applied Coupon in Cart Drawer */}
+          {(appliedCoupon || products.some((p) => isPainOilProduct(p))) && (
+            <div className="pt-3 pb-1">
+              {appliedCoupon ? (
+                <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="rounded bg-[#0c392b] px-2 py-0.5 text-[10px] font-black tracking-wider text-[#d4fc34]">
+                      {appliedCoupon}
+                    </span>
+                    <span className="font-bold text-emerald-900 truncate">
+                      {appliedCouponData?.isBogo
+                        ? "Buy 1 Get 1 Free applied"
+                        : "Coupon applied"}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={clearDrawerCoupon}
+                    className="shrink-0 inline-flex items-center gap-0.5 text-red-600 hover:text-red-700 font-bold cursor-pointer"
+                    aria-label="Remove coupon"
+                  >
+                    <X className="size-3.5" />
+                    <span>Remove</span>
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  <span className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wider text-emerald-900">
+                    <Sparkles className="size-3 text-[#7db73c]" />
+                    Available Coupon
+                  </span>
+                  <div className="flex items-center justify-between gap-2.5 rounded-xl border-2 border-dashed border-[#7db73c]/70 bg-gradient-to-r from-[#f3f9ee] via-white to-[#faf7e8] px-3 py-2">
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex items-center gap-1.5">
+                        <span className="rounded bg-[#0c392b] px-2 py-0.5 text-[10px] font-black tracking-widest text-[#d4fc34]">
+                          {BUILTIN_BOGO_CODE}
+                        </span>
+                        <span className="rounded-full bg-[#d4fc34] px-2 py-0.5 text-[9px] font-black uppercase text-[#0c392b]">
+                          1 + 1 Free
+                        </span>
+                      </div>
+                      <p className="text-[11px] font-bold text-zinc-700 truncate">
+                        Buy 1 Get 1 FREE on Pain Oil
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => applyDrawerCoupon(BUILTIN_BOGO_CODE)}
+                      className="shrink-0 rounded-full bg-[#0c392b] hover:bg-[#06241b] px-3.5 py-1.5 text-[11px] font-extrabold text-white shadow-xs transition-all active:scale-95 cursor-pointer"
+                    >
+                      Apply
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Cart Summary & Checkout */}
           <div className="pt-4 space-y-4 bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-50">
             <div className="space-y-1.5 text-sm font-medium text-zinc-500 dark:text-zinc-400">
               <div className="flex justify-between">
                 <span>{t("Subtotal")}</span>
-                <span className="text-zinc-900 dark:text-zinc-50 font-semibold">₹{subtotal.toLocaleString()}</span>
+                <span className="text-zinc-900 dark:text-zinc-50 font-semibold">
+                  ₹{(appliedCouponData?.isBogo ? subtotal - couponDiscount : subtotal).toLocaleString()}
+                </span>
               </div>
               {multiBuySavings > 0 && (
                 <div className="flex justify-between text-emerald-700 font-bold text-xs">
@@ -365,9 +437,11 @@ export default function CartDrawer() {
                       : `Coupon (${appliedCoupon})`}
                   </span>
                   <span>
-                    {couponDiscount >= 0
-                      ? `-₹${couponDiscount.toLocaleString()}`
-                      : `+₹${Math.abs(couponDiscount).toLocaleString()}`}
+                    {appliedCouponData?.isBogo
+                      ? "1 Bottle Free"
+                      : couponDiscount >= 0
+                        ? `-₹${couponDiscount.toLocaleString()}`
+                        : `+₹${Math.abs(couponDiscount).toLocaleString()}`}
                   </span>
                 </div>
               )}

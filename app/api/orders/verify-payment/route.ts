@@ -126,10 +126,19 @@ export const POST = async (req: Request) => {
       coinDiscount: coinDiscount,
     });
 
-    // Deduct coins & award 5% cashback coins
+    // Deduct coins & award bonus coins (create wallet for guest phone if not yet registered)
     if (cleanPhone) {
       const CoinWallet = (await import("@/db/models")).CoinWallet;
-      const wallet = await CoinWallet.findOne({ phone: cleanPhone });
+      let wallet = await CoinWallet.findOne({ phone: cleanPhone });
+      if (!wallet) {
+        wallet = await CoinWallet.create({
+          phone: cleanPhone,
+          balance: 0,
+          totalEarned: 0,
+          totalSpent: 0,
+          history: [],
+        });
+      }
       if (wallet) {
         if (validatedCoinsUsed > 0) {
           wallet.balance = Math.max(0, wallet.balance - validatedCoinsUsed);

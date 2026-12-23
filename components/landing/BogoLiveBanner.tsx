@@ -68,7 +68,7 @@ export default function BogoLiveBanner({
   const { hours, minutes, seconds } = formatTime(remainingMs ?? DURATION_MS);
   const productImage = "/bogotwin.png";
   const productName = product?.name || "Ayur Shakti Pain Oil";
-  const targetHref = product?.id ? `/product/${product.id}` : "/shop";
+  const targetHref = product?.id ? `/shop/${product.id}` : "/shop";
 
   return (
     <section

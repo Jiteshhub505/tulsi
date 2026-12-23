@@ -79,20 +79,6 @@ fbq('track', 'PageView');`,
         <link rel="dns-prefetch" href="https://5.imimg.com" />
         <link rel="dns-prefetch" href="https://thursd.com" />
         <link rel="dns-prefetch" href="https://images.saymedia-content.com" />
-
-        {/* Preload first hero slide images to improve LCP */}
-        <link
-          rel="preload"
-          as="image"
-          href="/1heroweb.png"
-          media="(min-width: 768px)"
-        />
-        <link
-          rel="preload"
-          as="image"
-          href="/tul-mob1.webp"
-          media="(max-width: 767px)"
-        />
       </head>
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}

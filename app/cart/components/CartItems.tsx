@@ -413,6 +413,11 @@ export const CartItems = ({ loading, products, setProducts }: PropType) => {
         setProducts([]);
         if (typeof window !== "undefined") {
           localStorage.removeItem("tulsiveda_applied_coupon");
+          const cleanShippingPhone = (shippingDetails.phone || "").replace(/\D/g, "").slice(-10);
+          if (cleanShippingPhone.length === 10) {
+            localStorage.setItem("tulsi_user_phone", cleanShippingPhone);
+            window.dispatchEvent(new Event("wallet-updated"));
+          }
         }
         window.dispatchEvent(new Event("cart-updated"));
         if (userWallet && coinDiscount > 0) {
@@ -556,6 +561,11 @@ export const CartItems = ({ loading, products, setProducts }: PropType) => {
               setProducts([]);
               if (typeof window !== "undefined") {
                 localStorage.removeItem("tulsiveda_applied_coupon");
+                const cleanShippingPhone = (shippingDetails.phone || "").replace(/\D/g, "").slice(-10);
+                if (cleanShippingPhone.length === 10) {
+                  localStorage.setItem("tulsi_user_phone", cleanShippingPhone);
+                  window.dispatchEvent(new Event("wallet-updated"));
+                }
               }
               window.dispatchEvent(new Event("cart-updated"));
               if (userWallet && coinDiscount > 0) {
