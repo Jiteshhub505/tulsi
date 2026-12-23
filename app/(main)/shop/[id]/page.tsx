@@ -1,4 +1,5 @@
 import { cache } from "react";
+import { unstable_cache } from "next/cache";
 import SingleProduct from "@/components/shopping/SingleProduct";
 import connectDB from "@/db/mongoose";
 import { Product } from "@/db/models";
@@ -8,16 +9,32 @@ import type { Metadata } from "next";
 
 export const revalidate = 60;
 
-const getCachedProduct = cache(async (id: string) => {
+const fetchProductById = unstable_cache(
+  async (id: string) => {
+    try {
+      await connectDB();
+      const doc = await Product.findById(id).lean();
+      return doc ? JSON.parse(JSON.stringify(doc)) : null;
+    } catch (err) {
+      console.error("Server product fetch error:", err);
+      return null;
+    }
+  },
+  ["product-by-id"],
+  { revalidate: 60 }
+);
+
+const getCachedProduct = cache(async (id: string) => fetchProductById(id));
+
+export async function generateStaticParams() {
   try {
     await connectDB();
-    const doc = await Product.findById(id).lean();
-    return doc ? JSON.parse(JSON.stringify(doc)) : null;
-  } catch (err) {
-    console.error("Server product fetch error:", err);
-    return null;
+    const products = await Product.find({}).select("_id").lean();
+    return products.map((p: any) => ({ id: String(p._id) }));
+  } catch {
+    return [];
   }
-});
+}
 
 export async function generateMetadata({
   params,

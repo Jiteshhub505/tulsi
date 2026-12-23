@@ -820,6 +820,7 @@ export default function SingleProduct({
     queryKey: ["product", id],
     queryFn: () => getproductdetails(id),
     initialData: initialProduct,
+    initialDataUpdatedAt: () => Date.now(),
     staleTime: 5 * 60 * 1000,
   });
 
@@ -1239,6 +1240,8 @@ export default function SingleProduct({
                           alt={`${translateText(product.name, product.nameHi)} - view ${idx + 1}`}
                           fill
                           priority={idx === 0}
+                          fetchPriority={idx === 0 ? "high" : "low"}
+                          loading={idx === 0 ? "eager" : "lazy"}
                           unoptimized={img.includes("res.cloudinary.com")}
                           sizes="(max-width: 768px) 100vw, 50vw"
                           className="object-cover transition-transform duration-500 group-hover:scale-105"
