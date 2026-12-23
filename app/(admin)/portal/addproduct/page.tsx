@@ -56,6 +56,10 @@ export default function AddProductPage() {
     setImageUrls((prev) => prev.filter((image) => image !== url));
   };
 
+  const handleSetFirstImage = (url: string) => {
+    setImageUrls((prev) => [url, ...prev.filter((image) => image !== url)]);
+  };
+
   async function saveProduct(data: any) {
     if (imageUrls.length === 0) {
       toast.error("Please upload at least one product image");
@@ -104,6 +108,7 @@ export default function AddProductPage() {
               onFilesSelected={setFiles}
               onUpload={handleUpload}
               onRemoveImage={handleRemoveImage}
+              onSetFirstImage={handleSetFirstImage}
               uploading={uploading}
               hasSelectedFiles={files.length > 0}
             />

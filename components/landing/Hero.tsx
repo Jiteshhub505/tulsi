@@ -7,20 +7,26 @@ import { motion, AnimatePresence } from "framer-motion";
 import { ChevronLeft, ChevronRight, ArrowRight } from "lucide-react";
 import { useLanguage } from "@/context/language-context";
 import { trackButtonClick } from "@/lib/gtm";
+import bogoOfferImage from "@/public/bogooill.png";
+import bogoOfferMobileImage from "@/public/bogooilmob.png";
 import hero1Desktop from "@/public/1heroweb.png";
 import hero2Desktop from "@/public/2heroweb.png";
 import hero3Desktop from "@/public/3heroweb.png";
 import hero4Desktop from "@/public/4heroweb.png";
-import hero5Desktop from "@/public/5heroweb.png";
 import hero6Desktop from "@/public/6heroweb.png";
 import hero1Mobile from "@/public/tul-mob1.webp";
 import hero2Mobile from "@/public/tul-mob2.webp";
 import hero3Mobile from "@/public/tul-mob3.webp";
 import hero4Mobile from "@/public/tul-mob4.webp";
-import hero5Mobile from "@/public/tul-mob5.webp";
 import hero6Mobile from "@/public/tul-mob6.webp";
 
 const slides = [
+  {
+    id: 5,
+    desktopImage: bogoOfferImage,
+    mobileImage: bogoOfferMobileImage,
+    alt: "BOGO Offer - Buy One Get One",
+  },
   {
     id: 1,
     desktopImage: hero1Desktop,
@@ -44,12 +50,6 @@ const slides = [
     desktopImage: hero4Desktop,
     mobileImage: hero4Mobile,
     alt: "Tulsi Veda Premium Wellness",
-  },
-  {
-    id: 5,
-    desktopImage: hero5Desktop,
-    mobileImage: hero5Mobile,
-    alt: "Pure Ayurvedic Formulations",
   },
   {
     id: 6,
@@ -92,11 +92,11 @@ export default function Hero() {
     setPage(([prev]) => [index, index > prev ? 1 : -1]);
   };
 
-  // Continuous autoplay loop every 5 seconds (never stops)
+  // Continuous autoplay loop every 7 seconds (never stops)
   useEffect(() => {
     const timer = setInterval(() => {
       nextSlide();
-    }, 5000);
+    }, 7000);
     return () => clearInterval(timer);
   }, [nextSlide]);
 
@@ -166,7 +166,11 @@ export default function Hero() {
                 fill
                 priority={current === 0}
                 sizes="100vw"
-                className="object-cover object-center scale-[1.3]"
+                className={`object-cover ${
+                  slides[current].id === 5
+                    ? "object-[56%_center] scale-[1.3] -translate-x-[8px]"
+                    : "object-center scale-[1.3]"
+                }`}
               />
             </div>
           </div>

@@ -2,7 +2,7 @@
 
 import { useEffect, type ChangeEvent } from "react";
 import type { FieldErrors, UseFormRegister, UseFormSetValue, UseFormWatch } from "react-hook-form";
-import { Loader2, X } from "lucide-react";
+import { Loader2, Star, X } from "lucide-react";
 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -22,6 +22,7 @@ export type ProductFormFieldsProps = {
   onFilesSelected: (files: File[]) => void;
   onUpload: () => void;
   onRemoveImage: (url: string) => void;
+  onSetFirstImage?: (url: string) => void;
   uploading: boolean;
   hasSelectedFiles: boolean;
 };
@@ -40,6 +41,7 @@ export function ProductFormFields({
   onFilesSelected,
   onUpload,
   onRemoveImage,
+  onSetFirstImage,
   uploading,
   hasSelectedFiles,
 }: ProductFormFieldsProps) {
@@ -185,9 +187,31 @@ export function ProductFormFields({
 
         {imageUrls.length > 0 && (
           <div className="flex flex-wrap gap-3 pt-2">
-            {imageUrls.map((image) => (
-              <div key={image} className="relative inline-block">
-                <img src={image} alt="" className="h-[110px] w-[110px] rounded border object-cover" />
+            {imageUrls.map((image, index) => (
+              <div
+                key={image}
+                className={`relative inline-block rounded border overflow-hidden ${
+                  index === 0 ? "ring-2 ring-emerald-600 border-emerald-600" : ""
+                }`}
+              >
+                <img src={image} alt="" className="h-[110px] w-[110px] object-cover" />
+                {index === 0 ? (
+                  <span className="absolute top-1 left-1 inline-flex items-center gap-1 rounded bg-emerald-600 px-1.5 py-0.5 text-[10px] font-semibold text-white shadow">
+                    <Star className="size-2.5 fill-current" />
+                    First
+                  </span>
+                ) : (
+                  onSetFirstImage && (
+                    <button
+                      type="button"
+                      onClick={() => onSetFirstImage(image)}
+                      className="absolute inset-x-1 bottom-1 inline-flex items-center justify-center gap-1 rounded bg-black/70 hover:bg-emerald-700 px-1.5 py-1 text-[10px] font-medium text-white transition-colors cursor-pointer"
+                    >
+                      <Star className="size-2.5" />
+                      Set as First
+                    </button>
+                  )
+                )}
                 <Button
                   type="button"
                   variant="destructive"

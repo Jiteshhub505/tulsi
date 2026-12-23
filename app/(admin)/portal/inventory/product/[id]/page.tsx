@@ -108,6 +108,11 @@ export default function EditProductPage() {
     }
   };
 
+  const handleSetFirstImage = (url: string) => {
+    setImageUrls((prev) => [url, ...prev.filter((image) => image !== url)]);
+    toast.success("Selected as first image! Click 'Update Product' to save.");
+  };
+
   async function updateProduct(data: any) {
     if (imageUrls.length === 0) {
       toast.error("Please keep at least one product image");
@@ -158,6 +163,7 @@ export default function EditProductPage() {
               onFilesSelected={setFiles}
               onUpload={handleUpload}
               onRemoveImage={handleRemoveImage}
+              onSetFirstImage={handleSetFirstImage}
               uploading={uploading || imageRemoving}
               hasSelectedFiles={files.length > 0}
             />
