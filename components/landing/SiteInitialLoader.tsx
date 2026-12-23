@@ -4,11 +4,22 @@ import React, { useEffect, useState } from "react";
 import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
 
-const HERO_IMAGES = [
-  "/1heroweb.png",
-  "/tul-mob1.webp",
-  "/2heroweb.png",
-  "/tul-mob2.webp",
+const DESKTOP_HERO_IMAGES = [
+  "/webnew1.webp",
+  "/webnew5.webp",
+  "/webnew6.webp",
+  "/webnew7.webp",
+  "/webnew3.webp",
+  "/webnew4.webp",
+];
+
+const MOBILE_HERO_IMAGES = [
+  "/newmob1.webp",
+  "/newmob5.webp",
+  "/newmob6.webp",
+  "/newmob7.webp",
+  "/newmob3.webp",
+  "/newmob4.webp",
 ];
 
 export default function SiteInitialLoader() {
@@ -18,34 +29,44 @@ export default function SiteInitialLoader() {
   useEffect(() => {
     setMounted(true);
 
+    if (typeof window === "undefined") return;
+
     // Only run on first site load per session
-    if (typeof window !== "undefined" && sessionStorage.getItem("tulsiveda_loader_shown")) {
+    if (sessionStorage.getItem("tulsiveda_loader_shown")) {
       setLoading(false);
       return;
     }
 
-    // Preload essential first hero slide images AFTER the loader appears (non-blocking)
-    if (typeof window !== "undefined") {
-      setTimeout(() => {
-        HERO_IMAGES.forEach((src) => {
+    const isMobile = window.innerWidth < 768;
+    const imagesToPreload = isMobile ? MOBILE_HERO_IMAGES : DESKTOP_HERO_IMAGES;
+
+    let cancelled = false;
+
+    const preloadPromises = imagesToPreload.map(
+      (src) =>
+        new Promise<void>((resolve) => {
           const img = new window.Image();
+          img.onload = () => resolve();
+          img.onerror = () => resolve();
           img.src = src;
-        });
-      }, 200);
-    }
+        })
+    );
 
-    // Minimal splash: 400ms is enough to perceive brand identity without hurting LCP
-    const timer = setTimeout(() => {
+    const minDelay = new Promise<void>((resolve) => setTimeout(resolve, 450));
+    const maxTimeout = new Promise<void>((resolve) => setTimeout(resolve, 1800));
+
+    Promise.race([Promise.all([...preloadPromises, minDelay]), maxTimeout]).then(() => {
+      if (cancelled) return;
       setLoading(false);
-      if (typeof window !== "undefined") {
-        sessionStorage.setItem("tulsiveda_loader_shown", "true");
-      }
-    }, 400);
+      sessionStorage.setItem("tulsiveda_loader_shown", "true");
+    });
 
-    return () => clearTimeout(timer);
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  if (!mounted || !loading) return null;
+  if (!mounted) return null;
 
   return (
     <AnimatePresence>
@@ -53,16 +74,12 @@ export default function SiteInitialLoader() {
         <motion.div
           key="site-initial-loader"
           initial={{ opacity: 1 }}
-          exit={{ opacity: 0, transition: { duration: 0.5, ease: "easeInOut" } }}
+          exit={{ opacity: 0, transition: { duration: 0.4, ease: "easeInOut" } }}
           className="fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-[#fafdfb]"
         >
-          {/* Logo & Spinning Ring Container */}
           <div className="relative flex flex-col items-center justify-center p-6">
             <div className="relative w-28 h-28 mb-5 flex items-center justify-center">
-              {/* Spinning Emerald Glow Ring */}
               <div className="absolute inset-0 rounded-full border-4 border-emerald-100 border-t-emerald-700 animate-spin" />
-              
-              {/* Tulsi Veda Brand Logo inside */}
               <div className="relative w-20 h-20 rounded-full overflow-hidden flex items-center justify-center bg-white shadow-xs">
                 <Image
                   src="/tulsiveda-logo.webp"
@@ -75,11 +92,10 @@ export default function SiteInitialLoader() {
               </div>
             </div>
 
-            {/* Title & Tagline */}
             <motion.h1
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.2 }}
+              transition={{ delay: 0.1 }}
               className="text-xl font-bold text-emerald-950 tracking-wider"
             >
               TULSI VEDA
@@ -87,7 +103,7 @@ export default function SiteInitialLoader() {
             <motion.p
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
-              transition={{ delay: 0.35 }}
+              transition={{ delay: 0.2 }}
               className="text-xs text-emerald-700/80 font-semibold tracking-widest uppercase mt-1"
             >
               Pure Ayurvedic Wellness

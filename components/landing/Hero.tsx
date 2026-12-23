@@ -169,6 +169,8 @@ export default function Hero({ products = [] }: { products?: LandingProduct[] })
                 alt={slides[current].alt}
                 fill
                 priority={current === 0}
+                loading="eager"
+                decoding="sync"
                 fetchPriority={current === 0 ? "high" : "auto"}
                 sizes="100vw"
                 className="object-cover object-center"
@@ -181,6 +183,8 @@ export default function Hero({ products = [] }: { products?: LandingProduct[] })
                 alt={slides[current].alt}
                 fill
                 priority={current === 0}
+                loading="eager"
+                decoding="sync"
                 fetchPriority={current === 0 ? "high" : "auto"}
                 sizes="100vw"
                 className="object-cover object-center"
@@ -276,17 +280,14 @@ export default function Hero({ products = [] }: { products?: LandingProduct[] })
         ))}
       </div>
 
-      {/* Preload only the upcoming slide lazily so initial page load stays fast */}
+      {/* Preload all slides eagerly (without priority) so sliding never flashes white */}
       <div aria-hidden="true" className="hidden">
-        {(() => {
-          const next = slides[(current + 1) % slides.length];
-          return (
-            <React.Fragment key={`preload-${next.id}`}>
-              <Image src={next.desktopImage} alt="" width={1} height={1} sizes="100vw" />
-              <Image src={next.mobileImage} alt="" width={1} height={1} sizes="100vw" />
-            </React.Fragment>
-          );
-        })()}
+        {slides.map((s) => (
+          <React.Fragment key={`preload-${s.id}`}>
+            <Image src={s.desktopImage} alt="" width={1} height={1} loading="eager" sizes="100vw" />
+            <Image src={s.mobileImage} alt="" width={1} height={1} loading="eager" sizes="100vw" />
+          </React.Fragment>
+        ))}
       </div>
     </section>
   );
