@@ -312,6 +312,12 @@ export async function syncOrderToShiprocket(order: any, orderItems: any[], produ
   });
 
   const isCod = order.paymentMethod?.toLowerCase() === "cod";
+  const rawEmail = (order.shippingDetails?.email || "").trim();
+  const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail)
+    ? rawEmail
+    : "customer@tulsiveda.in";
+  const cleanPhone = (order.shippingDetails?.phone || "").replace(/\D/g, "").slice(-10) || "9999999999";
+  const cleanPin = (order.shippingDetails?.pinCode || "").replace(/\D/g, "").slice(-6) || "110001";
 
   const response = await createShiprocketOrder({
     order_id: order.order_id,
@@ -321,10 +327,10 @@ export async function syncOrderToShiprocket(order: any, orderItems: any[], produ
     billing_address: order.shippingDetails?.street || "Address",
     billing_city: order.shippingDetails?.city || "Delhi",
     billing_state: order.shippingDetails?.state || "Delhi",
-    billing_pincode: order.shippingDetails?.pinCode || "110001",
+    billing_pincode: cleanPin,
     billing_country: "India",
-    billing_email: order.shippingDetails?.email || "customer@tulsiveda.in",
-    billing_phone: order.shippingDetails?.phone || "9999999999",
+    billing_email: validEmail,
+    billing_phone: cleanPhone,
     payment_method: isCod ? "COD" : "Prepaid",
     sub_total: order.amount,
     order_items: items,

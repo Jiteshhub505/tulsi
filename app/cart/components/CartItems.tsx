@@ -458,6 +458,15 @@ export const CartItems = ({ loading, products, setProducts }: PropType) => {
       toast.error("Please enter a valid 10-digit Phone Number");
       return;
     }
+    if (email && email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      trackFormError({
+        form_name: "checkout_shipping_form",
+        field_name: "email",
+        error_message: "Please enter a valid Email Address",
+      });
+      toast.error("Please enter a valid Email Address (or leave it blank)");
+      return;
+    }
     if (!street || !street.trim()) {
       trackFormError({
         form_name: "checkout_shipping_form",
@@ -744,7 +753,13 @@ export const CartItems = ({ loading, products, setProducts }: PropType) => {
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
         <div className="flex items-center gap-4 mb-8">
           <button 
-            onClick={() => router.push("/")}
+            onClick={() => {
+              if (typeof window !== "undefined" && window.history.length > 1) {
+                router.back();
+              } else {
+                router.push("/shop");
+              }
+            }}
             className="p-2 border border-stone-200 rounded-lg hover:bg-stone-50 transition cursor-pointer"
           >
             <ArrowLeft className="size-5 text-stone-700" />
@@ -1178,7 +1193,16 @@ export const CartItems = ({ loading, products, setProducts }: PropType) => {
       <div className="grid w-screen lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2    p-6 rounded-md">
           <div className="flex items-center gap-2">
-            <Button variant="outline" onClick={() => router.push("/")}>
+            <Button
+              variant="outline"
+              onClick={() => {
+                if (typeof window !== "undefined" && window.history.length > 1) {
+                  router.back();
+                } else {
+                  router.push("/shop");
+                }
+              }}
+            >
               <ArrowLeft className="cursor-pointer " />
             </Button>
             {/* <p className=" font-semibold text-slate-900 ">Back to Home</p> */}

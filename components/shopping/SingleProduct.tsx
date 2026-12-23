@@ -1120,22 +1120,6 @@ export default function SingleProduct({
 
   return (
     <div className="min-h-screen bg-stone-50/70 font-sans text-stone-900 pb-28 md:pb-20">
-      
-      {/* ---------------- 1. TOP BREADCRUMB ---------------- */}
-      <div className="border-b border-stone-200/80 bg-white/95 backdrop-blur-xs sticky top-0 z-20 shadow-2xs">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5">
-          <div className="flex items-center gap-2 text-xs text-stone-500 font-medium">
-            <Link href="/" className="hover:text-emerald-800 transition-colors">{t("Home")}</Link>
-            <span>/</span>
-            <Link href="/shop" className="hover:text-emerald-800 transition-colors">{t("Shop")}</Link>
-            <span>/</span>
-            <span className="text-stone-900 font-bold truncate max-w-[200px] sm:max-w-none">
-              {translateText(product.name, product.nameHi)}
-            </span>
-          </div>
-        </div>
-      </div>
-
       {/* ---------------- 2. MAIN PRODUCT HERO SECTION ---------------- */}
       <div className="max-w-7xl 2xl:max-w-screen-2xl mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 pt-6 pb-12">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 2xl:gap-16 items-start">
