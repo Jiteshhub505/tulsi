@@ -8,68 +8,60 @@ import { ChevronLeft, ChevronRight, ArrowRight } from "lucide-react";
 import { useLanguage } from "@/context/language-context";
 import { trackButtonClick } from "@/lib/gtm";
 import type { LandingProduct } from "@/lib/products/getLandingProducts";
-import bogoOfferImage from "@/public/bogooill.png";
+import webNew1 from "@/public/webnew1.webp";
+import webNew3 from "@/public/webnew3.webp";
+import webNew4 from "@/public/webnew4.webp";
+import webNew5 from "@/public/webnew5.webp";
+import webNew6 from "@/public/webnew6.webp";
+import webNew7 from "@/public/webnew7.webp";
 import newMob1 from "@/public/newmob1.webp";
-import newMob2 from "@/public/newmob2.webp";
 import newMob3 from "@/public/newmob3.webp";
 import newMob4 from "@/public/newmob4.webp";
 import newMob5 from "@/public/newmob5.webp";
 import newMob6 from "@/public/newmob6.webp";
 import newMob7 from "@/public/newmob7.webp";
-import hero1Desktop from "@/public/1heroweb.png";
-import hero2Desktop from "@/public/2heroweb.png";
-import hero3Desktop from "@/public/3heroweb.png";
-import hero4Desktop from "@/public/4heroweb.png";
-import hero6Desktop from "@/public/6heroweb.png";
 
 const slides = [
   {
-    id: 5,
-    desktopImage: bogoOfferImage,
+    id: 1,
+    desktopImage: webNew1,
     mobileImage: newMob1,
-    alt: "BOGO Offer - Buy One Get One",
+    alt: "Ayur Shakti Pain Oil - Buy 1 Get 1 Free",
     keywords: ["pain", "oil", "ayur shakti"],
   },
   {
-    id: 1,
-    desktopImage: hero1Desktop,
+    id: 5,
+    desktopImage: webNew5,
     mobileImage: newMob5,
-    alt: "Piles Care - Relief, Comfort, Freedom",
+    alt: "Piles Care - Daily care for digestive comfort",
     keywords: ["piles"],
   },
   {
-    id: 2,
-    desktopImage: hero2Desktop,
+    id: 6,
+    desktopImage: webNew6,
     mobileImage: newMob6,
-    alt: "Pure Shilajit - Vitality and Vigor",
+    alt: "Pure Shilajit - Energy, stamina and vitality",
     keywords: ["shilajit"],
   },
   {
-    id: 3,
-    desktopImage: hero3Desktop,
+    id: 7,
+    desktopImage: webNew7,
     mobileImage: newMob7,
-    alt: "Veda Shakti - Natural Power, Stronger You",
+    alt: "Veda Shakti - Strength, stamina and vitality",
     keywords: ["veda shakti", "veda"],
   },
   {
-    id: 4,
-    desktopImage: hero4Desktop,
+    id: 3,
+    desktopImage: webNew3,
     mobileImage: newMob3,
-    alt: "Iron Liver - Daily Liver and Digestive Care",
+    alt: "Iron Liver - Daily liver and digestive care",
     keywords: ["liver", "iron"],
   },
   {
-    id: 6,
-    desktopImage: hero6Desktop,
-    mobileImage: newMob2,
-    alt: "Ayur Shakti - Joint and Muscle Massage",
-    keywords: ["pain", "oil", "ayur shakti"],
-  },
-  {
-    id: 7,
-    desktopImage: hero4Desktop,
+    id: 4,
+    desktopImage: webNew4,
     mobileImage: newMob4,
-    alt: "Kidney Powder - Everyday Kidney Care",
+    alt: "Kidney Powder - Everyday kidney care",
     keywords: ["kidney"],
   },
 ];
@@ -152,7 +144,7 @@ export default function Hero({ products = [] }: { products?: LandingProduct[] })
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
-      className="relative w-full h-[calc(100vh-60px)] md:aspect-[16/9] md:h-auto overflow-hidden bg-[#fafdfb] shadow-xs touch-pan-y select-none cursor-grab active:cursor-grabbing"
+      className="relative w-full h-[calc(100vh-88px)] md:h-[calc(100vh-96px)] overflow-hidden bg-[#fafdfb] shadow-xs touch-pan-y select-none cursor-grab active:cursor-grabbing"
     >
       <AnimatePresence initial={false} custom={direction}>
         <motion.div
@@ -179,7 +171,7 @@ export default function Hero({ products = [] }: { products?: LandingProduct[] })
                 priority={current === 0}
                 fetchPriority={current === 0 ? "high" : "auto"}
                 sizes="100vw"
-                className="object-cover object-top"
+                className="object-cover object-center"
               />
             </div>
             {/* Mobile/Tablet Image */}
@@ -197,7 +189,7 @@ export default function Hero({ products = [] }: { products?: LandingProduct[] })
           </div>
 
           {/* Interactive Button Overlay */}
-          <div className="absolute left-1/2 -translate-x-1/2 md:left-[8%] md:translate-x-0 top-[33%] xs:top-[34%] sm:top-[36%] md:top-[63%] bottom-auto flex flex-row items-center gap-3 sm:gap-4 md:gap-6 z-10 w-max pointer-events-auto">
+          <div className="absolute left-1/2 -translate-x-1/2 md:left-[8%] md:translate-x-0 top-[33%] xs:top-[34%] sm:top-[36%] md:top-[60%] bottom-auto flex flex-row items-center gap-3 sm:gap-4 md:gap-6 z-10 w-max pointer-events-auto">
             <Link
               href={currentProductHref}
               onClick={() =>
