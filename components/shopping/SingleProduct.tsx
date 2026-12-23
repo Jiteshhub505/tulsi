@@ -1578,6 +1578,85 @@ export default function SingleProduct({
                 <p className="text-[11px] font-semibold text-red-600">{couponError}</p>
               )}
 
+              {isPainOilProduct(product) && !bogoApplied && (
+                <div className="pt-1 space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="inline-flex items-center gap-1 text-[11px] font-extrabold uppercase tracking-wider text-emerald-900">
+                      <Sparkles className="size-3 text-[#7db73c]" />
+                      Available Coupon
+                    </span>
+                    <span className="text-[10px] font-bold text-[#5d9620] uppercase tracking-wide">
+                      Limited Offer
+                    </span>
+                  </div>
+
+                  <div className="relative flex items-center justify-between gap-3 rounded-xl border-2 border-dashed border-[#7db73c]/70 bg-gradient-to-r from-[#f3f9ee] via-white to-[#faf7e8] px-3 py-2.5 shadow-2xs">
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex items-center gap-2">
+                        <span className="rounded-md bg-[#0c392b] px-2 py-0.5 text-[11px] font-black tracking-widest text-[#d4fc34]">
+                          {BUILTIN_BOGO_CODE}
+                        </span>
+                        <span className="rounded-full bg-[#d4fc34] px-2 py-0.5 text-[9px] font-black uppercase text-[#0c392b]">
+                          1 + 1 Free
+                        </span>
+                      </div>
+                      <p className="text-[11px] font-bold text-stone-700 leading-snug">
+                        Buy 1 Get 1 FREE — 2 Bottles for ₹899
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={couponLoading}
+                      onClick={async () => {
+                        const code = BUILTIN_BOGO_CODE;
+                        setCouponInput(code);
+                        setCouponError("");
+                        setCouponLoading(true);
+                        try {
+                          const prodId = product?.id || (product as any)?._id || id;
+                          const res = await axios.post("/api/coupons/validate", {
+                            code,
+                            subtotal: currentPack.price,
+                            items: [
+                              {
+                                productId: prodId,
+                                name: product.name,
+                                title: product.title,
+                                price: product.price,
+                                discountPrice: product.discountPrice,
+                                quantity: 1,
+                              },
+                            ],
+                          });
+                          if (res.data.success) {
+                            if (res.data.isBogo && isPainOilProduct(product)) {
+                              setBogoApplied(true);
+                              setSelectedPack(0);
+                              setQuantity(1);
+                            }
+                            if (typeof window !== "undefined") {
+                              localStorage.setItem("tulsiveda_applied_coupon", res.data.code);
+                            }
+                            toast.success(res.data.message || `Coupon '${res.data.code}' applied!`);
+                          } else {
+                            setCouponError(res.data.message || "Invalid coupon code");
+                          }
+                        } catch (err: any) {
+                          const msg = err?.response?.data?.message || "Invalid coupon code";
+                          setCouponError(msg);
+                        } finally {
+                          setCouponLoading(false);
+                        }
+                      }}
+                      className="shrink-0 rounded-full bg-[#0c392b] hover:bg-[#06241b] px-3.5 py-1.5 text-[11px] font-extrabold text-white shadow-xs transition-all active:scale-95 cursor-pointer disabled:opacity-50"
+                    >
+                      {couponLoading ? "Applying..." : "Tap to Apply"}
+                    </button>
+                  </div>
+                </div>
+              )}
+
               {bogoApplied && isPainOilProduct(product) && (
                 <div className="flex items-center justify-between text-xs bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-1.5">
                   <span className="font-bold text-emerald-800">

@@ -1,4 +1,5 @@
 import Hero from "@/components/landing/Hero";
+import BogoLiveBanner from "@/components/landing/BogoLiveBanner";
 import Testimonial from "@/components/landing/Testimonial";
 import Products from "@/components/landing/Products";
 import TulsiCoinsBanner from "@/components/landing/TulsiCoinsBanner";
@@ -13,12 +14,17 @@ export const revalidate = 60; // ISR cache revalidation every 60s for ultra-fast
 
 export default async function Home() {
   const products = await getLandingProducts();
+  const painOilProduct = products.find((p) => {
+    const text = `${p.name} ${p.title ?? ""}`.toLowerCase();
+    return text.includes("pain") || text.includes("oil");
+  });
 
   return (
     <div>
       <Hero />
       <WavyBanner />
       <Products initialProducts={products} />
+      <BogoLiveBanner product={painOilProduct} />
       <TulsiCoinsBanner />
       <PromoBanner />
       <HeroFIlterProducts />

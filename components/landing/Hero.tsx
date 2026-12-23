@@ -8,54 +8,61 @@ import { ChevronLeft, ChevronRight, ArrowRight } from "lucide-react";
 import { useLanguage } from "@/context/language-context";
 import { trackButtonClick } from "@/lib/gtm";
 import bogoOfferImage from "@/public/bogooill.png";
-import bogoOfferMobileImage from "@/public/bogooilmob.png";
+import newMob1 from "@/public/newmob1.webp";
+import newMob2 from "@/public/newmob2.webp";
+import newMob3 from "@/public/newmob3.webp";
+import newMob4 from "@/public/newmob4.webp";
+import newMob5 from "@/public/newmob5.webp";
+import newMob6 from "@/public/newmob6.webp";
+import newMob7 from "@/public/newmob7.webp";
 import hero1Desktop from "@/public/1heroweb.png";
 import hero2Desktop from "@/public/2heroweb.png";
 import hero3Desktop from "@/public/3heroweb.png";
 import hero4Desktop from "@/public/4heroweb.png";
 import hero6Desktop from "@/public/6heroweb.png";
-import hero1Mobile from "@/public/tul-mob1.webp";
-import hero2Mobile from "@/public/tul-mob2.webp";
-import hero3Mobile from "@/public/tul-mob3.webp";
-import hero4Mobile from "@/public/tul-mob4.webp";
-import hero6Mobile from "@/public/tul-mob6.webp";
 
 const slides = [
   {
     id: 5,
     desktopImage: bogoOfferImage,
-    mobileImage: bogoOfferMobileImage,
+    mobileImage: newMob1,
     alt: "BOGO Offer - Buy One Get One",
   },
   {
     id: 1,
     desktopImage: hero1Desktop,
-    mobileImage: hero1Mobile,
+    mobileImage: newMob5,
     alt: "Piles Care - Relief, Comfort, Freedom",
   },
   {
     id: 2,
     desktopImage: hero2Desktop,
-    mobileImage: hero2Mobile,
+    mobileImage: newMob6,
     alt: "Pure Shilajit - Vitality and Vigor",
   },
   {
     id: 3,
     desktopImage: hero3Desktop,
-    mobileImage: hero3Mobile,
+    mobileImage: newMob7,
     alt: "Veda Shakti - Natural Power, Stronger You",
   },
   {
     id: 4,
     desktopImage: hero4Desktop,
-    mobileImage: hero4Mobile,
-    alt: "Tulsi Veda Premium Wellness",
+    mobileImage: newMob3,
+    alt: "Iron Liver - Daily Liver and Digestive Care",
   },
   {
     id: 6,
     desktopImage: hero6Desktop,
-    mobileImage: hero6Mobile,
-    alt: "Natural Health & Vitality",
+    mobileImage: newMob2,
+    alt: "Ayur Shakti - Joint and Muscle Massage",
+  },
+  {
+    id: 7,
+    desktopImage: hero4Desktop,
+    mobileImage: newMob4,
+    alt: "Kidney Powder - Everyday Kidney Care",
   },
 ];
 
@@ -166,17 +173,13 @@ export default function Hero() {
                 fill
                 priority={current === 0}
                 sizes="100vw"
-                className={`object-cover ${
-                  slides[current].id === 5
-                    ? "object-[56%_center] scale-[1.3] -translate-x-[8px]"
-                    : "object-center scale-[1.3]"
-                }`}
+                className="object-cover object-center"
               />
             </div>
           </div>
 
           {/* Interactive Button Overlay */}
-          <div className="absolute left-1/2 -translate-x-1/2 md:left-[8%] md:translate-x-0 top-[50%] xs:top-[52%] sm:top-[56%] md:top-[63%] bottom-auto flex flex-row items-center gap-3 sm:gap-4 md:gap-6 z-10 w-max pointer-events-auto">
+          <div className="absolute left-1/2 -translate-x-1/2 md:left-[8%] md:translate-x-0 top-[33%] xs:top-[34%] sm:top-[36%] md:top-[63%] bottom-auto flex flex-row items-center gap-3 sm:gap-4 md:gap-6 z-10 w-max pointer-events-auto">
             <Link
               href="/shop"
               onClick={() =>
@@ -188,7 +191,7 @@ export default function Hero() {
                 })
               }
             >
-              <button className="group relative inline-flex items-center justify-center bg-[#7db73c] hover:bg-[#72a635] text-white font-semibold rounded-full shadow-[0_4px_12px_rgba(125,183,60,0.25)] hover:shadow-[0_6px_18px_rgba(125,183,60,0.35)] transition-all duration-300 transform active:scale-95 cursor-pointer text-xs xs:text-sm sm:text-sm md:text-base lg:text-lg py-2.5 xs:py-3 sm:py-2.5 md:py-3 lg:py-3.5 px-5 xs:px-7 sm:px-6 md:px-8 lg:px-10">
+              <button className="group relative inline-flex items-center justify-center bg-[#0c392b] hover:bg-[#06241b] text-white font-semibold rounded-full shadow-[0_4px_14px_rgba(12,57,43,0.3)] hover:shadow-[0_6px_20px_rgba(12,57,43,0.4)] transition-all duration-300 transform active:scale-95 cursor-pointer text-xs xs:text-sm sm:text-sm md:text-base lg:text-lg py-2.5 xs:py-3 sm:py-2.5 md:py-3 lg:py-3.5 px-5 xs:px-7 sm:px-6 md:px-8 lg:px-10">
                 <span>{t("Shop Now")}</span>
                 <ArrowRight className="ml-1 sm:ml-2 group-hover:translate-x-1 transition-transform w-3.5 h-3.5 sm:w-4 sm:h-4 md:w-5 md:h-5" />
               </button>
@@ -204,7 +207,7 @@ export default function Hero() {
                 })
               }
             >
-              <button className="group inline-flex items-center justify-center border border-emerald-950/20 hover:border-emerald-950/40 text-emerald-950 font-semibold rounded-full hover:bg-emerald-900/5 transition-all duration-300 active:scale-95 cursor-pointer text-xs xs:text-sm sm:text-sm md:text-base lg:text-lg py-2.5 xs:py-3 sm:py-2.5 md:py-3 lg:py-3.5 px-5 xs:px-7 sm:px-6 md:px-8 lg:px-10">
+              <button className="group inline-flex items-center justify-center bg-white/85 hover:bg-white border border-[#0c392b]/35 hover:border-[#0c392b]/60 text-[#0c392b] font-semibold rounded-full shadow-xs transition-all duration-300 active:scale-95 cursor-pointer text-xs xs:text-sm sm:text-sm md:text-base lg:text-lg py-2.5 xs:py-3 sm:py-2.5 md:py-3 lg:py-3.5 px-5 xs:px-7 sm:px-6 md:px-8 lg:px-10">
                 <span>{t("View All Products")}</span>
               </button>
             </Link>
