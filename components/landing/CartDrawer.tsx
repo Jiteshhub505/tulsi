@@ -299,9 +299,10 @@ export default function CartDrawer() {
                         ₹{(
                           appliedCouponData?.isBogo &&
                           isPainOilProduct(p, appliedCouponData.applicableProductKeyword)
-                            ? p.quantity <= 2
+                            ? p.quantity === 1
                               ? appliedCouponData.bogoPrice || 899
-                              : (appliedCouponData.bogoPrice || 899) + basePrice * (p.quantity - 2)
+                              : Math.floor(p.quantity / 2) * (appliedCouponData.bogoPrice || 899) +
+                                (p.quantity % 2) * basePrice
                             : lineTotal
                         ).toLocaleString()}
                       </span>
