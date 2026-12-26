@@ -804,6 +804,7 @@ export default function SingleProduct({
       if (saved === BUILTIN_BOGO_CODE) {
         setBogoApplied(true);
         setCouponInput(saved);
+        setSelectedPack(1);
       }
     }
   }, []);
@@ -934,8 +935,8 @@ export default function SingleProduct({
     setIsAdding(true);
     try {
       const prodId = product?.id || (product as any)?._id || id;
-      const isBogoPain = bogoApplied && isPainOilProduct(product);
-      const packMultiplier = isBogoPain ? (selectedPack === 1 ? 3 : 1) : (selectedPack === 1 ? 2 : 1);
+      const isBogoPain = isPainOilProduct(product) && (bogoApplied || selectedPack === 1);
+      const packMultiplier = isBogoPain ? 2 : (selectedPack === 1 ? 2 : 1);
       const totalQty = quantity * packMultiplier;
       const response = await axios.post("/api/cart/addtocart", {
         productId: prodId,
@@ -947,11 +948,7 @@ export default function SingleProduct({
           if (typeof window !== "undefined") {
             localStorage.setItem("tulsiveda_applied_coupon", BUILTIN_BOGO_CODE);
           }
-          toast.success(
-            selectedPack === 1
-              ? "Added 3 Bottles with BOGO! (₹899 + ₹699 = ₹1,598)"
-              : "Added to cart with BOGO! (2 Bottles @ ₹899)"
-          );
+          toast.success("Added to cart with BOGO! (2 Bottles @ ₹899)");
         } else {
           toast.success(selectedPack === 1 ? "Added Pack of 2 to cart!" : "Added to cart!");
         }
@@ -973,8 +970,8 @@ export default function SingleProduct({
     router.prefetch("/cart?checkout=true");
     try {
       const prodId = product?.id || (product as any)?._id || id;
-      const isBogoPain = bogoApplied && isPainOilProduct(product);
-      const packMultiplier = isBogoPain ? (selectedPack === 1 ? 3 : 1) : (selectedPack === 1 ? 2 : 1);
+      const isBogoPain = isPainOilProduct(product) && (bogoApplied || selectedPack === 1);
+      const packMultiplier = isBogoPain ? 2 : (selectedPack === 1 ? 2 : 1);
       const totalQty = quantity * packMultiplier;
       const response = await axios.post("/api/cart/addtocart", {
         productId: prodId,
@@ -992,12 +989,12 @@ export default function SingleProduct({
             quantity: totalQty,
           },
         ]);
-        if (bogoApplied && isPainOilProduct(product) && typeof window !== "undefined") {
+        if (isBogoPain && typeof window !== "undefined") {
           localStorage.setItem("tulsiveda_applied_coupon", BUILTIN_BOGO_CODE);
         }
         window.dispatchEvent(new Event("cart-updated"));
         router.push(
-          bogoApplied && isPainOilProduct(product)
+          isBogoPain
             ? `/cart?checkout=true&coupon=${BUILTIN_BOGO_CODE}`
             : "/cart?checkout=true"
         );
@@ -1111,10 +1108,15 @@ export default function SingleProduct({
     ? (product.titleHi || categoryRichData.benefitSubtitleHi || categoryRichData.benefitSubtitle || product.title)
     : (product.title || categoryRichData.benefitSubtitle);
 
-  const packOptions = [
-    { name: t("Single Pack (1 Bottle)"), price: basePrice, origPrice: originalPrice, isPopular: false, tag: "Standard" },
-    { name: t("Pack of 2 (SAVE EXTRA ₹100)"), price: Math.max(0, (basePrice * 2) - 100), origPrice: originalPrice * 2, isPopular: true, tag: "Most Popular" },
-  ];
+  const packOptions = isPainOilProduct(product)
+    ? [
+        { name: t("Single Pack (1 Bottle)"), price: basePrice, origPrice: originalPrice, isPopular: false, tag: "Standard" },
+        { name: "Buy 1 Get 1 Free (2 Bottles)", price: 899, origPrice: originalPrice * 2, isPopular: true, tag: "1 + 1 Free" },
+      ]
+    : [
+        { name: t("Single Pack (1 Bottle)"), price: basePrice, origPrice: originalPrice, isPopular: false, tag: "Standard" },
+        { name: t("Pack of 2 (SAVE EXTRA ₹100)"), price: Math.max(0, (basePrice * 2) - 100), origPrice: originalPrice * 2, isPopular: true, tag: "Most Popular" },
+      ];
 
   const currentPack = packOptions[selectedPack] || packOptions[0];
 
@@ -1286,25 +1288,15 @@ export default function SingleProduct({
 
             {/* Pricing Box (Clean MRP + Discount Pill + UPI Offer Strip) */}
             {(() => {
-              const isBogoActive = bogoApplied && isPainOilProduct(product);
-              const isBogoPack2 = isBogoActive && selectedPack === 1;
-              const singleUnitPrice = basePrice || 699;
-              const displayedPrice = isBogoPack2
-                ? 899 + singleUnitPrice
-                : isBogoActive
-                ? 899
-                : currentPack.price;
-              const displayedOrigPrice = isBogoPack2
-                ? singleUnitPrice * 3
-                : isBogoActive
-                ? singleUnitPrice * 2
+              const isBogoSelected = isPainOilProduct(product) && (bogoApplied || selectedPack === 1);
+              const displayedPrice = isBogoSelected ? 899 : currentPack.price;
+              const displayedOrigPrice = isBogoSelected
+                ? (originalPrice || (basePrice || 699)) * 2
                 : currentPack.origPrice;
-              const packDiscPct = isBogoActive
-                ? Math.round(((displayedOrigPrice - displayedPrice) / displayedOrigPrice) * 100)
-                : currentPack.origPrice && currentPack.origPrice > currentPack.price
+              const packDiscPct = displayedOrigPrice && displayedOrigPrice > displayedPrice
                 ? Math.round(
-                    ((currentPack.origPrice - currentPack.price) /
-                      currentPack.origPrice) *
+                    ((displayedOrigPrice - displayedPrice) /
+                      displayedOrigPrice) *
                       100
                   )
                 : discountPercent;
@@ -1325,9 +1317,9 @@ export default function SingleProduct({
                       </span>
                     )}
 
-                    {isBogoActive ? (
+                    {isBogoSelected ? (
                       <span className="bg-emerald-700 text-white text-xs font-extrabold px-3 py-1 rounded-full">
-                        {isBogoPack2 ? "🎁 2 @ ₹899 + 1 @ ₹699" : "🎁 BOGO • 2 Bottles"}
+                        🎁 BOGO • 2 Bottles
                       </span>
                     ) : packDiscPct > 0 ? (
                       <span className="bg-emerald-700 text-white text-xs font-extrabold px-3 py-1 rounded-full">
@@ -1422,25 +1414,10 @@ export default function SingleProduct({
             {/* Pack Selection Cards */}
             <div className="space-y-2 pt-1">
               <label className="text-xs font-black uppercase tracking-wider text-stone-700">{t("Select Pack:")}</label>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className={`grid grid-cols-1 ${bogoApplied && isPainOilProduct(product) ? "" : "sm:grid-cols-2"} gap-3`}>
                 {packOptions.map((pack, idx) => {
                   const isBogoActive = bogoApplied && isPainOilProduct(product);
-                  const singleUnitPrice = basePrice || 699;
-                  const displayPackName = isBogoActive
-                    ? idx === 0
-                      ? "Buy 1 Get 1 Free (2 Bottles)"
-                      : `2 Bottles (₹899) + 1 (₹${singleUnitPrice})`
-                    : pack.name;
-                  const displayPackPrice = isBogoActive
-                    ? idx === 0
-                      ? 899
-                      : 899 + singleUnitPrice
-                    : pack.price;
-                  const displayPackOrigPrice = isBogoActive
-                    ? idx === 0
-                      ? singleUnitPrice * 2
-                      : singleUnitPrice * 3
-                    : pack.origPrice;
+                  if (isBogoActive && idx === 0) return null;
 
                   return (
                     <button
@@ -1460,19 +1437,19 @@ export default function SingleProduct({
                     >
                       {pack.isPopular && (
                         <span className="absolute -top-2.5 right-3 bg-emerald-800 text-white text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full shadow-xs">
-                          {isBogoActive ? "BOGO + 1" : pack.tag}
+                          {pack.tag}
                         </span>
                       )}
                       <div className="flex items-center gap-2.5 mb-1.5">
                         <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${selectedPack === idx ? "border-emerald-700 bg-emerald-700" : "border-stone-300"}`}>
                           {selectedPack === idx && <div className="w-1.5 h-1.5 rounded-full bg-white" />}
                         </div>
-                        <span className="text-xs font-bold text-stone-900 truncate">{displayPackName}</span>
+                        <span className="text-xs font-bold text-stone-900 truncate">{pack.name}</span>
                       </div>
 
                       <div className="flex items-baseline gap-2 pl-6">
-                        <span className="text-base font-black text-emerald-950">₹{displayPackPrice.toLocaleString()}</span>
-                        <span className="text-xs text-stone-400 line-through">₹{displayPackOrigPrice.toLocaleString()}</span>
+                        <span className="text-base font-black text-emerald-950">₹{pack.price.toLocaleString()}</span>
+                        <span className="text-xs text-stone-400 line-through">₹{pack.origPrice.toLocaleString()}</span>
                       </div>
                     </button>
                   );
@@ -1538,7 +1515,7 @@ export default function SingleProduct({
                         if (res.data.success) {
                           if (res.data.isBogo && isPainOilProduct(product)) {
                             setBogoApplied(true);
-                            setSelectedPack(0);
+                            setSelectedPack(1);
                             setQuantity(1);
                           }
                           if (typeof window !== "undefined") {
@@ -1620,7 +1597,7 @@ export default function SingleProduct({
                           if (res.data.success) {
                             if (res.data.isBogo && isPainOilProduct(product)) {
                               setBogoApplied(true);
-                              setSelectedPack(0);
+                              setSelectedPack(1);
                               setQuantity(1);
                             }
                             if (typeof window !== "undefined") {
@@ -1648,12 +1625,10 @@ export default function SingleProduct({
               {bogoApplied && isPainOilProduct(product) && (
                 <div className="flex items-center justify-between text-xs bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-1.5">
                   <span className="font-bold text-emerald-800">
-                    {selectedPack === 1
-                      ? `✓ ${couponInput || BUILTIN_BOGO_CODE} applied — 2 Bottles ₹899 + 1 Bottle ₹${basePrice || 699}`
-                      : `✓ ${couponInput || BUILTIN_BOGO_CODE} applied — Buy 1 Get 1 Free (2 Bottles)`}
+                    {`✓ ${couponInput || BUILTIN_BOGO_CODE} applied — Buy 1 Get 1 Free (2 Bottles)`}
                   </span>
                   <span className="font-black text-emerald-900">
-                    ₹{(selectedPack === 1 ? 899 + (basePrice || 699) : 899).toLocaleString()}
+                    ₹899
                   </span>
                 </div>
               )}
@@ -1664,16 +1639,14 @@ export default function SingleProduct({
               {bogoApplied && isPainOilProduct(product) && (
                 <div className="flex items-center justify-between bg-stone-100 border border-stone-200 rounded-xl px-3.5 py-2 text-xs">
                   <span className="font-bold text-stone-700">
-                    {selectedPack === 1
-                      ? `Selected: 3 Bottles (2 @ ₹899 + 1 @ ₹${basePrice || 699})`
-                      : "Selected: 2 Bottles (Buy 1 Get 1 Free)"}
+                    Selected: 2 Bottles (Buy 1 Get 1 Free)
                   </span>
                   <div className="flex items-baseline gap-1.5">
                     <span className="text-sm font-black text-emerald-800">
-                      ₹{(selectedPack === 1 ? 899 + (basePrice || 699) : 899).toLocaleString()}
+                      ₹899
                     </span>
                     <span className="text-[11px] text-stone-400 line-through">
-                      ₹{((basePrice || 699) * (selectedPack === 1 ? 3 : 2)).toLocaleString()}
+                      ₹{((basePrice || 699) * 2).toLocaleString()}
                     </span>
                   </div>
                 </div>
@@ -1711,8 +1684,8 @@ export default function SingleProduct({
                   onClick={handleBuyNow}
                   className="flex-1 bg-emerald-700 hover:bg-emerald-800 text-white font-black py-3.5 px-4 rounded-xl transition-all shadow-md hover:shadow-lg cursor-pointer flex items-center justify-center gap-2 text-xs sm:text-sm uppercase active:scale-95 disabled:opacity-50"
                 >
-                  {bogoApplied && isPainOilProduct(product)
-                    ? `${t("Buy Now")} • ₹${(selectedPack === 1 ? 899 + (basePrice || 699) : 899).toLocaleString()}`
+                  {isPainOilProduct(product) && (bogoApplied || selectedPack === 1)
+                    ? `${t("Buy Now")} • ₹899`
                     : t("Buy Now")}
                 </button>
               </div>
@@ -2298,8 +2271,8 @@ export default function SingleProduct({
             onClick={handleBuyNow}
             className="w-full bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-black py-3.5 px-4 rounded-xl uppercase tracking-wide active:scale-95 shadow-md transition cursor-pointer"
           >
-            {bogoApplied && isPainOilProduct(product)
-              ? `${t("Buy Now")} • ₹${(selectedPack === 1 ? 899 + (basePrice || 699) : 899).toLocaleString()}`
+            {isPainOilProduct(product) && (bogoApplied || selectedPack === 1)
+              ? `${t("Buy Now")} • ₹899`
               : t("Buy Now")}
           </button>
         </div>
