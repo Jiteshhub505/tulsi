@@ -1111,9 +1111,16 @@ export default function SingleProduct({
     ? (product.titleHi || categoryRichData.benefitSubtitleHi || categoryRichData.benefitSubtitle || product.title)
     : (product.title || categoryRichData.benefitSubtitle);
 
+  const isPainOil = isPainOilProduct(product);
   const packOptions = [
-    { name: t("Single Pack (1 Bottle)"), price: basePrice, origPrice: 899, isPopular: false, tag: "Standard" },
-    { name: t("Pack of 2 (SAVE EXTRA ₹100)"), price: Math.max(0, (basePrice * 2) - 100), origPrice: originalPrice * 2, isPopular: true, tag: "Most Popular" },
+    { name: t("Single Pack (1 Bottle)"), price: basePrice, origPrice: originalPrice || 899, isPopular: false, tag: "Standard" },
+    {
+      name: isPainOil ? "Pack of 2 (₹899 + ₹899)" : t("Pack of 2 (SAVE EXTRA ₹100)"),
+      price: isPainOil ? basePrice * 2 : Math.max(0, (basePrice * 2) - 100),
+      origPrice: originalPrice * 2,
+      isPopular: true,
+      tag: "Most Popular",
+    },
   ];
 
   const currentPack = packOptions[selectedPack] || packOptions[0];
@@ -1288,7 +1295,7 @@ export default function SingleProduct({
             {(() => {
               const isBogoActive = bogoApplied && isPainOilProduct(product);
               const isBogoPack2 = isBogoActive && selectedPack === 1;
-              const singleUnitPrice = basePrice || 699;
+              const singleUnitPrice = basePrice || 899;
               const displayedPrice = isBogoPack2
                 ? 899 + 899
                 : isBogoActive
@@ -1425,7 +1432,7 @@ export default function SingleProduct({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {packOptions.map((pack, idx) => {
                   const isBogoActive = bogoApplied && isPainOilProduct(product);
-                  const singleUnitPrice = basePrice || 699;
+                  const singleUnitPrice = basePrice || 899;
                   const displayPackName = isBogoActive
                     ? idx === 0
                       ? "Buy 1 Get 1 Free (2 Bottles)"
@@ -1673,7 +1680,7 @@ export default function SingleProduct({
                       ₹{(selectedPack === 1 ? 899 + 899 : 899).toLocaleString()}
                     </span>
                     <span className="text-[11px] text-stone-400 line-through">
-                      ₹{((basePrice || 699) * (selectedPack === 1 ? 4 : 2)).toLocaleString()}
+                      ₹{((basePrice || 899) * (selectedPack === 1 ? 4 : 2)).toLocaleString()}
                     </span>
                   </div>
                 </div>
