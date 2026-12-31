@@ -189,29 +189,6 @@ export const POST = async (req: Request) => {
     cart.status = "completed";
     await cart.save();
 
-    // Automatically push to Shiprocket in background
-    try {
-      const { syncOrderToShiprocket } = await import("@/lib/shiprocket");
-      syncOrderToShiprocket(order, resolvedOrderItems, products)
-        .then(async (shiprocketRes) => {
-          if (shiprocketRes && (shiprocketRes.order_id || shiprocketRes.shipment_id)) {
-            order.shiprocket = {
-              orderId: shiprocketRes.order_id,
-              shipmentId: shiprocketRes.shipment_id,
-              status: shiprocketRes.status || "NEW",
-              statusCode: shiprocketRes.status_code || 1,
-              awbCode: shiprocketRes.awb_code || null,
-              courierName: shiprocketRes.courier_name || null,
-              lastTrackingUpdate: new Date(),
-            };
-            await order.save();
-          }
-        })
-        .catch((err) => console.error("Shiprocket Auto-Sync Error (Prepaid):", err?.message || err));
-    } catch (shipErr) {
-      console.error("Failed to initiate Shiprocket sync:", shipErr);
-    }
-
     // Fire server-side Meta CAPI Purchase event (deduplicates with browser via purchase_${orderId})
     try {
       const { sendMetaCapiEvent } = await import("@/lib/meta-capi");
