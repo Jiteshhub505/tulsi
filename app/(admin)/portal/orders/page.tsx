@@ -1,13 +1,5 @@
 "use client";
 
-import {
-  Pagination,
-  PaginationContent,
-  PaginationItem,
-  PaginationLink,
-  PaginationNext,
-  PaginationPrevious,
-} from "@/components/ui/pagination";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   Table,
@@ -19,21 +11,109 @@ import {
 } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
 import axios from "axios";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Trash2, Truck, Loader2, AlertTriangle } from "lucide-react";
+import {
+  Trash2,
+  Truck,
+  Loader2,
+  AlertTriangle,
+  CalendarDays,
+  ShoppingBag,
+  IndianRupee,
+  TrendingUp,
+  Package,
+} from "lucide-react";
 import toast from "react-hot-toast";
 import { Order } from "../page";
 import { useAdminBasePath } from "@/lib/admin-path";
 
-const LIMIT = 10;
+const LIMIT = 20;
+const STATS_BATCH_LIMIT = 500;
+const MAX_STATS_PAGES = 10;
+
+type OrderItemDetail = {
+  product_id?: string;
+  quantity: number;
+  price?: number;
+  name: string;
+  image?: string;
+};
+
+type OrderSummaryStats = {
+  todayOrders: number;
+  totalOrders: number;
+  todayRevenue: number;
+  todayPaidRevenue: number;
+  totalRevenue: number;
+  totalPaidRevenue: number;
+  todayCancelledOrFailed: number;
+  totalRevenueIsPaidOnly: boolean;
+};
+
+const getOrderDate = (order: Order): Date | null => {
+  const rawTimestamp =
+    order.createdAt ||
+    (order.order_id?.startsWith("local_")
+      ? Number(order.order_id.split("_")[1])
+      : null);
+  if (!rawTimestamp) return null;
+  const d = new Date(rawTimestamp);
+  return Number.isNaN(d.getTime()) ? null : d;
+};
+
+const isSameLocalDay = (a: Date, b: Date) =>
+  a.getFullYear() === b.getFullYear() &&
+  a.getMonth() === b.getMonth() &&
+  a.getDate() === b.getDate();
+
+const isCancelledOrFailedOrder = (order: Order) => {
+  const status = (order.order_status || "").toLowerCase();
+  const srStatus = (order.shiprocket?.status || "").toLowerCase();
+  return (
+    status === "cancelled" ||
+    status === "canceled" ||
+    status === "failed" ||
+    srStatus === "cancelled" ||
+    srStatus === "canceled"
+  );
+};
+
+const isPaidOrder = (order: Order) => {
+  const status = (order.order_status || "").toLowerCase();
+  return status === "paid" || status === "completed" || status === "delivered";
+};
+
+const formatCurrency = (value: number) =>
+  `₹${Number(value || 0).toLocaleString("en-IN", {
+    maximumFractionDigits: 2,
+  })}`;
 
 const Page = () => {
   const adminBase = useAdminBasePath();
   const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(0);
+  const [totalRecords, setTotalRecords] = useState(0);
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const fetchRequestIdRef = useRef(0);
+
+  const [summary, setSummary] = useState<OrderSummaryStats | null>(null);
+  const [summaryLoading, setSummaryLoading] = useState(true);
+
+  const [orderItemsMap, setOrderItemsMap] = useState<
+    Record<string, OrderItemDetail[] | "loading">
+  >({});
+  const requestedOrderIdsRef = useRef<Set<string>>(new Set());
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
   const statusStyles: Record<string, string> = {
     paid: "bg-green-100 text-green-700 border-green-200",
     created: "bg-blue-105 text-blue-700 border-blue-200",
@@ -48,6 +128,100 @@ const Page = () => {
     step: 1 | 2;
   } | null>(null);
   const [deleting, setDeleting] = useState(false);
+
+  const fetchSummaryStats = useCallback(async () => {
+    try {
+      setSummaryLoading(true);
+      const [statsRes, firstBatchRes] = await Promise.all([
+        axios.get("/api/admin/stats"),
+        axios.get(
+          `/api/admin/getorders?page=1&limit=${STATS_BATCH_LIMIT}&statusFilter=ALL&sort=desc`
+        ),
+      ]);
+
+      const statsData = statsRes.data?.success ? statsRes.data.stats : null;
+      let allFetchedOrders: Order[] = firstBatchRes.data?.success
+        ? firstBatchRes.data.recentOrders || []
+        : [];
+      const metaTotalPages = firstBatchRes.data?.meta?.totalPages || 1;
+      const metaTotalRecords = firstBatchRes.data?.meta?.totalRecords || allFetchedOrders.length;
+
+      const pagesToFetch = Math.min(metaTotalPages, MAX_STATS_PAGES);
+      if (pagesToFetch > 1) {
+        const remainingPromises = [];
+        for (let p = 2; p <= pagesToFetch; p++) {
+          remainingPromises.push(
+            axios.get(
+              `/api/admin/getorders?page=${p}&limit=${STATS_BATCH_LIMIT}&statusFilter=ALL&sort=desc`
+            )
+          );
+        }
+        const remainingResults = await Promise.allSettled(remainingPromises);
+        for (const result of remainingResults) {
+          if (result.status === "fulfilled" && result.value.data?.success) {
+            allFetchedOrders = allFetchedOrders.concat(
+              result.value.data.recentOrders || []
+            );
+          }
+        }
+      }
+
+      const now = new Date();
+      let todayOrders = 0;
+      let todayRevenue = 0;
+      let todayPaidRevenue = 0;
+      let todayCancelledOrFailed = 0;
+      let totalActiveRevenue = 0;
+
+      for (const order of allFetchedOrders) {
+        const amount = Number(order.amount) || 0;
+        const excluded = isCancelledOrFailedOrder(order);
+        const paid = isPaidOrder(order);
+
+        if (!excluded) {
+          totalActiveRevenue += amount;
+        }
+
+        const orderDate = getOrderDate(order);
+        if (orderDate && isSameLocalDay(orderDate, now)) {
+          todayOrders += 1;
+          if (excluded) {
+            todayCancelledOrFailed += 1;
+          } else {
+            todayRevenue += amount;
+            if (paid) {
+              todayPaidRevenue += amount;
+            }
+          }
+        }
+      }
+
+      const fetchedAllOrders = metaTotalPages <= MAX_STATS_PAGES;
+      const totalPaidRevenue = Number(statsData?.totalAmount) || 0;
+
+      setSummary({
+        todayOrders,
+        totalOrders:
+          statsData?.totalOrders !== undefined
+            ? Number(statsData.totalOrders)
+            : Number(metaTotalRecords) || 0,
+        todayRevenue,
+        todayPaidRevenue,
+        totalRevenue: fetchedAllOrders ? totalActiveRevenue : totalPaidRevenue,
+        totalPaidRevenue,
+        todayCancelledOrFailed,
+        totalRevenueIsPaidOnly: !fetchedAllOrders,
+      });
+    } catch {
+      // Keep previous summary or leave empty if unavailable
+    } finally {
+      setSummaryLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchSummaryStats();
+  }, [fetchSummaryStats]);
 
   const handlePushToShiprocket = async (orderId: string) => {
     if (syncingOrderId) return;
@@ -87,8 +261,10 @@ const Page = () => {
       const res = await axios.delete(`/api/admin/orders/delete?orderId=${deleteTarget.orderId}`);
       if (res.data.success) {
         setOrders((prev) => prev.filter((o) => o.order_id !== deleteTarget.orderId));
+        setTotalRecords((prev) => Math.max(0, prev - 1));
         toast.success("Order deleted permanently");
         setDeleteTarget(null);
+        fetchSummaryStats();
       } else {
         toast.error(res.data?.message || "Failed to delete order");
       }
@@ -105,24 +281,136 @@ const Page = () => {
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
 
   useEffect(() => {
+    const requestId = ++fetchRequestIdRef.current;
+
     const fetchOrders = async () => {
       try {
-        setLoading(true);
+        if (page === 1) {
+          setLoading(true);
+        } else {
+          setLoadingMore(true);
+        }
         const res = await axios.get(
           `/api/admin/getorders?page=${page}&limit=${LIMIT}&statusFilter=${statusFilter}&sort=${sortOrder}`,
         );
 
+        if (requestId !== fetchRequestIdRef.current) return;
+
         if (res.data.success) {
-          setOrders(res.data.recentOrders);
-          setTotalPages(res.data.meta.totalPages);
+          const incoming: Order[] = res.data.recentOrders || [];
+          setTotalRecords(Number(res.data.meta?.totalRecords) || 0);
+          setOrders((prev) => {
+            if (page === 1) return incoming;
+            const seen = new Set(prev.map((o) => o.order_id || o._id || o.id));
+            const uniqueNew = incoming.filter(
+              (o) => !seen.has(o.order_id || o._id || o.id)
+            );
+            return [...prev, ...uniqueNew];
+          });
         }
       } finally {
-        setLoading(false);
+        if (requestId === fetchRequestIdRef.current) {
+          setLoading(false);
+          setLoadingMore(false);
+        }
       }
     };
 
     fetchOrders();
   }, [page, statusFilter, sortOrder]);
+
+  useEffect(() => {
+    if (!orders.length) return;
+
+    const ordersToLoad = orders.filter(
+      (order) =>
+        order.order_id && !requestedOrderIdsRef.current.has(order.order_id)
+    );
+    if (ordersToLoad.length === 0) return;
+
+    for (const order of ordersToLoad) {
+      requestedOrderIdsRef.current.add(order.order_id);
+    }
+
+    setOrderItemsMap((prev) => {
+      const next = { ...prev };
+      for (const order of ordersToLoad) {
+        if (next[order.order_id] === undefined) {
+          next[order.order_id] = "loading";
+        }
+      }
+      return next;
+    });
+
+    ordersToLoad.forEach((order) => {
+      const params = new URLSearchParams();
+      if (order.user_id) params.set("userId", order.user_id);
+      params.set("orderId", order.order_id);
+
+      axios
+        .get(`/api/admin/transactions/userspecific?${params.toString()}`)
+        .then((res) => {
+          const items: OrderItemDetail[] = res.data?.success
+            ? res.data.details?.orderItems || []
+            : [];
+          if (!isMountedRef.current) return;
+          setOrderItemsMap((prev) => ({
+            ...prev,
+            [order.order_id]: items,
+          }));
+        })
+        .catch(() => {
+          if (!isMountedRef.current) return;
+          setOrderItemsMap((prev) => ({
+            ...prev,
+            [order.order_id]: [],
+          }));
+        });
+    });
+  }, [orders]);
+
+  const summaryCards = [
+    {
+      title: "Today's Orders",
+      value: summary ? summary.todayOrders.toLocaleString("en-IN") : "0",
+      subtitle:
+        summary && summary.todayCancelledOrFailed > 0
+          ? `${summary.todayCancelledOrFailed} cancelled/failed`
+          : "Placed today",
+      icon: CalendarDays,
+      tint: "bg-blue-50 text-blue-600",
+    },
+    {
+      title: "Today's Revenue",
+      value: summary ? formatCurrency(summary.todayRevenue) : "₹0",
+      subtitle:
+        summary && summary.todayPaidRevenue !== summary.todayRevenue
+          ? `Paid: ${formatCurrency(summary.todayPaidRevenue)}`
+          : "From today's orders",
+      icon: TrendingUp,
+      tint: "bg-emerald-50 text-emerald-600",
+    },
+    {
+      title: "Total Orders",
+      value: summary ? summary.totalOrders.toLocaleString("en-IN") : "0",
+      subtitle: "All time orders",
+      icon: ShoppingBag,
+      tint: "bg-amber-50 text-amber-600",
+    },
+    {
+      title: "Total Revenue",
+      value: summary ? formatCurrency(summary.totalRevenue) : "₹0",
+      subtitle: summary
+        ? summary.totalRevenueIsPaidOnly
+          ? "Paid orders revenue"
+          : summary.totalPaidRevenue !== summary.totalRevenue
+          ? `Paid: ${formatCurrency(summary.totalPaidRevenue)}`
+          : "All time active revenue"
+        : "All time revenue",
+      icon: IndianRupee,
+      tint: "bg-teal-50 text-teal-700",
+    },
+  ];
 
   return (
     <div className="space-y-5 p-4 sm:p-6">
@@ -159,6 +447,38 @@ const Page = () => {
         </div>
       </div>
 
+      {/* Top Summary Metrics */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {summaryCards.map((card) => (
+          <Card key={card.title} className="transition-shadow hover:shadow-md">
+            <CardContent className="flex items-center gap-3.5 py-4">
+              <div
+                className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${card.tint}`}
+              >
+                <card.icon className="h-5 w-5" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-muted-foreground">
+                  {card.title}
+                </p>
+                {summaryLoading ? (
+                  <Skeleton className="h-6 w-20 mt-1" />
+                ) : (
+                  <p className="text-xl font-bold text-slate-900 truncate">
+                    {card.value}
+                  </p>
+                )}
+                {!summaryLoading && (
+                  <p className="text-[11px] text-stone-500 truncate mt-0.5">
+                    {card.subtitle}
+                  </p>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
       <Card>
         <CardContent className="p-0">
           {loading && (
@@ -175,10 +495,11 @@ const Page = () => {
 
           {!loading && orders && orders.length > 0 && (
             <div className="overflow-x-auto">
-            <Table className="min-w-[720px]">
+            <Table className="min-w-[920px]">
               <TableHeader>
                 <TableRow>
                   <TableHead>Customer</TableHead>
+                  <TableHead>Product</TableHead>
                   <TableHead>Date & Time</TableHead>
                   <TableHead>Amount</TableHead>
                   <TableHead>Payment Status</TableHead>
@@ -192,14 +513,12 @@ const Page = () => {
                   const isSynced = Boolean(sr?.orderId || sr?.shipmentId);
                   const hasAwb = Boolean(sr?.awbCode);
                   const customerName = order.shippingDetails?.fullName || "Customer";
-                  const rawTimestamp =
-                    order.createdAt ||
-                    (order.order_id?.startsWith("local_")
-                      ? Number(order.order_id.split("_")[1])
-                      : null);
-                  const orderDate = rawTimestamp ? new Date(rawTimestamp) : null;
-                  const isValidDate =
-                    orderDate !== null && !Number.isNaN(orderDate.getTime());
+                  const orderDate = getOrderDate(order);
+                  const isValidDate = orderDate !== null;
+                  const itemEntry = orderItemsMap[order.order_id];
+                  const isItemsLoading =
+                    itemEntry === undefined || itemEntry === "loading";
+                  const items = Array.isArray(itemEntry) ? itemEntry : [];
 
                   return (
                     <TableRow key={order._id || order.id} className="hover:bg-slate-50/50 transition-colors">
@@ -207,10 +526,55 @@ const Page = () => {
                         <div className="font-semibold text-stone-900">
                           {customerName}
                         </div>
-                        {order.shippingDetails?.email && (
+                        {order.shippingDetails?.phone && (
                           <div className="text-xs text-stone-500 font-normal">
-                            {order.shippingDetails.email}
+                            {order.shippingDetails.phone}
                           </div>
+                        )}
+                      </TableCell>
+                      <TableCell className="whitespace-normal min-w-[200px] max-w-[260px]">
+                        {isItemsLoading ? (
+                          <Skeleton className="h-4 w-32" />
+                        ) : items.length > 0 ? (
+                          <div className="space-y-1.5">
+                            {items.slice(0, 2).map((item, idx) => (
+                              <div
+                                key={`${order.order_id}-${item.product_id || idx}`}
+                                className="flex items-center gap-2"
+                              >
+                                {item.image ? (
+                                  <img
+                                    src={item.image}
+                                    alt={item.name}
+                                    className="h-8 w-8 rounded-md object-cover border border-stone-200 bg-stone-50 shrink-0"
+                                  />
+                                ) : (
+                                  <div className="h-8 w-8 rounded-md border border-stone-200 bg-stone-50 text-stone-400 flex items-center justify-center shrink-0">
+                                    <Package className="size-3.5" />
+                                  </div>
+                                )}
+                                <div className="min-w-0 flex items-center gap-1.5">
+                                  <span
+                                    className="text-xs font-semibold text-stone-800 line-clamp-1"
+                                    title={item.name}
+                                  >
+                                    {item.name}
+                                  </span>
+                                  <span className="text-[10px] font-bold text-stone-600 bg-stone-100 px-1.5 py-0.5 rounded shrink-0">
+                                    ×{item.quantity}
+                                  </span>
+                                </div>
+                              </div>
+                            ))}
+                            {items.length > 2 && (
+                              <p className="text-[11px] font-medium text-stone-500 pl-10">
+                                +{items.length - 2} more item
+                                {items.length - 2 > 1 ? "s" : ""}
+                              </p>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-xs text-stone-400">—</span>
                         )}
                       </TableCell>
                       <TableCell className="whitespace-nowrap">
@@ -393,34 +757,28 @@ const Page = () => {
         </div>
       )}
 
-      {totalPages > 1 && (
-        <Pagination>
-          <PaginationContent>
-            <PaginationItem>
-              <PaginationPrevious
-                onClick={() => page > 1 && setPage(page - 1)}
-                className={page === 1 ? "pointer-events-none opacity-50" : ""}
-              />
-            </PaginationItem>
-
-            {Array.from({ length: totalPages }, (_, i) => i + 1)
-              .slice(Math.max(0, page - 2), page + 1)
-              .map((p) => (
-                <PaginationItem key={p}>
-                  <PaginationLink isActive={p === page} onClick={() => setPage(p)}>
-                    {p}
-                  </PaginationLink>
-                </PaginationItem>
-              ))}
-
-            <PaginationItem>
-              <PaginationNext
-                onClick={() => page < totalPages && setPage(page + 1)}
-                className={page === totalPages ? "pointer-events-none opacity-50" : ""}
-              />
-            </PaginationItem>
-          </PaginationContent>
-        </Pagination>
+      {!loading && orders.length > 0 && (
+        <div className="flex flex-col items-center gap-2 pt-1">
+          <p className="text-xs font-medium text-stone-500">
+            Showing {orders.length} of {totalRecords} order
+            {totalRecords === 1 ? "" : "s"}
+          </p>
+          {orders.length < totalRecords && (
+            <button
+              type="button"
+              disabled={loadingMore}
+              onClick={() => setPage((prev) => prev + 1)}
+              className="inline-flex items-center gap-2 rounded-lg border border-stone-200 bg-white px-5 py-2.5 text-sm font-semibold text-stone-800 shadow-xs transition hover:bg-stone-50 disabled:opacity-60 cursor-pointer"
+            >
+              {loadingMore && <Loader2 className="size-4 animate-spin" />}
+              <span>
+                {loadingMore
+                  ? "Loading more..."
+                  : `Show More (${Math.min(LIMIT, totalRecords - orders.length)} more)`}
+              </span>
+            </button>
+          )}
+        </div>
       )}
     </div>
   );

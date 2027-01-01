@@ -1115,8 +1115,8 @@ export default function SingleProduct({
   const packOptions = [
     { name: t("Single Pack (1 Bottle)"), price: basePrice, origPrice: originalPrice || 899, isPopular: false, tag: "Standard" },
     {
-      name: isPainOil ? "Pack of 2 (₹899 + ₹899)" : t("Pack of 2 (SAVE EXTRA ₹100)"),
-      price: isPainOil ? basePrice * 2 : Math.max(0, (basePrice * 2) - 100),
+      name: isPainOil ? t("Pack of 2 (2 Bottles)") : t("Pack of 2 (SAVE EXTRA ₹100)"),
+      price: isPainOil ? 1099 : Math.max(0, (basePrice * 2) - 100),
       origPrice: originalPrice * 2,
       isPopular: true,
       tag: "Most Popular",
@@ -1429,8 +1429,16 @@ export default function SingleProduct({
             {/* Pack Selection Cards */}
             <div className="space-y-2 pt-1">
               <label className="text-xs font-black uppercase tracking-wider text-stone-700">{t("Select Pack:")}</label>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {packOptions.map((pack, idx) => {
+              <div
+                className={`grid gap-3 ${
+                  bogoApplied && isPainOilProduct(product)
+                    ? "grid-cols-1"
+                    : "grid-cols-1 sm:grid-cols-2"
+                }`}
+              >
+                {packOptions
+                  .filter((_, idx) => !(bogoApplied && isPainOilProduct(product) && idx === 1))
+                  .map((pack, idx) => {
                   const isBogoActive = bogoApplied && isPainOilProduct(product);
                   const singleUnitPrice = basePrice || 899;
                   const displayPackName = isBogoActive
