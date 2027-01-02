@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import connectDB from "@/db/mongoose";
 import { Order } from "@/db/models";
 import { cancelShiprocketOrder } from "@/lib/shiprocket";
+import { reverseOrderCoins } from "@/lib/coins";
 
 export async function POST(req: Request) {
   await connectDB();
@@ -42,18 +43,22 @@ export async function POST(req: Request) {
 
     const res = await cancelShiprocketOrder([targetOrderId]);
 
+    let coinAdjustment = { reversedEarned: 0, refundedUsed: 0 };
     if (order) {
+      order.order_status = "cancelled";
       order.shiprocket = {
         ...order.shiprocket,
         status: "CANCELLED",
         lastTrackingUpdate: new Date(),
       };
       await order.save();
+      coinAdjustment = await reverseOrderCoins(order, "Order cancelled");
     }
 
     return NextResponse.json({
       success: true,
       message: "Shiprocket shipment cancelled successfully",
+      coinAdjustment,
       data: res,
       order,
     });

@@ -1,14 +1,6 @@
 "use client";
 
 import { Card, CardContent } from "@/components/ui/card";
-import {
-  Table,
-  TableHeader,
-  TableRow,
-  TableHead,
-  TableBody,
-  TableCell,
-} from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
 import axios from "axios";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -23,6 +15,15 @@ import {
   IndianRupee,
   TrendingUp,
   Package,
+  Phone,
+  MapPin,
+  Ban,
+  MessageSquarePlus,
+  Pencil,
+  Check,
+  X,
+  Tag,
+  Coins,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { Order } from "../page";
@@ -116,7 +117,7 @@ const Page = () => {
 
   const statusStyles: Record<string, string> = {
     paid: "bg-green-100 text-green-700 border-green-200",
-    created: "bg-blue-105 text-blue-700 border-blue-200",
+    created: "bg-blue-50 text-blue-700 border-blue-200",
     cancelled: "bg-red-100 text-red-700 border-red-200",
     failed: "bg-yellow-100 text-yellow-700 border-yellow-200",
   };
@@ -128,6 +129,18 @@ const Page = () => {
     step: 1 | 2;
   } | null>(null);
   const [deleting, setDeleting] = useState(false);
+
+  const [cancelTarget, setCancelTarget] = useState<{
+    orderId: string;
+    customerName: string;
+    isSynced: boolean;
+    remark: string;
+  } | null>(null);
+  const [cancelling, setCancelling] = useState(false);
+
+  const [editingRemarkOrderId, setEditingRemarkOrderId] = useState<string | null>(null);
+  const [remarkDraft, setRemarkDraft] = useState("");
+  const [savingRemarkOrderId, setSavingRemarkOrderId] = useState<string | null>(null);
 
   const fetchSummaryStats = useCallback(async () => {
     try {
@@ -229,17 +242,36 @@ const Page = () => {
     try {
       const res = await axios.post("/api/admin/shiprocket/create-order", { orderId });
       if (res.data?.success) {
-        toast.success("Order pushed to Shiprocket!");
+        const savedSr = res.data?.order?.shiprocket;
+        const rawSr = res.data?.shiprocket;
+        const normalizedShiprocket = savedSr
+          ? {
+              ...savedSr,
+              orderId: savedSr.orderId ?? savedSr.order_id,
+              shipmentId: savedSr.shipmentId ?? savedSr.shipment_id,
+              awbCode: savedSr.awbCode ?? savedSr.awb_code,
+              courierName: savedSr.courierName ?? savedSr.courier_name,
+              status: savedSr.status || "NEW",
+            }
+          : {
+              orderId: rawSr?.orderId ?? rawSr?.order_id ?? res.data?.order_id,
+              shipmentId: rawSr?.shipmentId ?? rawSr?.shipment_id ?? res.data?.shipment_id,
+              awbCode: rawSr?.awbCode ?? rawSr?.awb_code,
+              courierName: rawSr?.courierName ?? rawSr?.courier_name,
+              status: rawSr?.status || "NEW",
+            };
+
+        toast.success(
+          res.data?.alreadySynced
+            ? "Order is already synced with Shiprocket"
+            : "Order pushed to Shiprocket!"
+        );
         setOrders((prev) =>
           prev.map((o) =>
             o.order_id === orderId
               ? {
                   ...o,
-                  shiprocket: res.data.shiprocket || {
-                    orderId: res.data.order_id,
-                    shipmentId: res.data.shipment_id,
-                    status: "NEW",
-                  },
+                  shiprocket: normalizedShiprocket,
                 }
               : o
           )
@@ -272,6 +304,78 @@ const Page = () => {
       toast.error("Failed to delete order");
     } finally {
       setDeleting(false);
+    }
+  };
+
+  const confirmCancelOrder = async () => {
+    if (!cancelTarget || cancelling) return;
+    setCancelling(true);
+    try {
+      const res = await axios.post("/api/admin/orders/cancel", {
+        orderId: cancelTarget.orderId,
+        remark: cancelTarget.remark.trim(),
+      });
+      if (res.data?.success) {
+        const updatedOrder = res.data.order;
+        setOrders((prev) =>
+          prev.map((o) =>
+            o.order_id === cancelTarget.orderId
+              ? {
+                  ...o,
+                  order_status: "cancelled",
+                  remark: updatedOrder?.remark ?? (cancelTarget.remark.trim() || o.remark),
+                  shiprocket: updatedOrder?.shiprocket ?? o.shiprocket,
+                }
+              : o
+          )
+        );
+        const coinAdj = res.data?.coinAdjustment;
+        if (coinAdj?.reversedEarned > 0) {
+          toast.success(
+            `Order cancelled & ${coinAdj.reversedEarned} bonus coin${coinAdj.reversedEarned === 1 ? "" : "s"} deducted`
+          );
+        } else {
+          toast.success("Order cancelled");
+        }
+        if (res.data?.shiprocketWarning) {
+          toast.error(`Shiprocket note: ${res.data.shiprocketWarning}`);
+        }
+        setCancelTarget(null);
+        fetchSummaryStats();
+      } else {
+        toast.error(res.data?.message || "Failed to cancel order");
+      }
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || "Failed to cancel order");
+    } finally {
+      setCancelling(false);
+    }
+  };
+
+  const handleSaveRemark = async (orderId: string) => {
+    if (savingRemarkOrderId) return;
+    setSavingRemarkOrderId(orderId);
+    try {
+      const res = await axios.patch("/api/admin/orders/remark", {
+        orderId,
+        remark: remarkDraft,
+      });
+      if (res.data?.success) {
+        setOrders((prev) =>
+          prev.map((o) =>
+            o.order_id === orderId ? { ...o, remark: res.data.remark } : o
+          )
+        );
+        toast.success(res.data.message || "Remark saved");
+        setEditingRemarkOrderId(null);
+        setRemarkDraft("");
+      } else {
+        toast.error(res.data?.message || "Failed to save remark");
+      }
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || "Failed to save remark");
+    } finally {
+      setSavingRemarkOrderId(null);
     }
   };
 
@@ -479,221 +583,482 @@ const Page = () => {
         ))}
       </div>
 
-      <Card>
-        <CardContent className="p-0">
-          {loading && (
-            <div className="space-y-3 p-6">
-              {Array.from({ length: 5 }).map((_, i) => (
-                <Skeleton key={i} className="h-10 w-full" />
-              ))}
-            </div>
-          )}
+      <div className="space-y-2.5">
+        {loading && (
+          <div className="space-y-2.5">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="rounded-xl border border-stone-200 bg-white px-4 py-3 space-y-2">
+                <div className="flex items-center justify-between gap-4">
+                  <Skeleton className="h-4 w-64" />
+                  <Skeleton className="h-5 w-32 rounded-full" />
+                </div>
+                <div className="flex items-center justify-between gap-4">
+                  <Skeleton className="h-4 w-48" />
+                  <Skeleton className="h-6 w-48 rounded-md" />
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
 
-          {!loading && orders?.length === 0 && (
-            <p className="text-sm text-muted-foreground font-semibold p-6">No orders found</p>
-          )}
+        {!loading && orders?.length === 0 && (
+          <Card>
+            <CardContent className="p-8 text-center">
+              <p className="text-sm text-muted-foreground font-semibold">No orders found</p>
+            </CardContent>
+          </Card>
+        )}
 
-          {!loading && orders && orders.length > 0 && (
-            <div className="overflow-x-auto">
-            <Table className="min-w-[920px]">
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Customer</TableHead>
-                  <TableHead>Product</TableHead>
-                  <TableHead>Date & Time</TableHead>
-                  <TableHead>Amount</TableHead>
-                  <TableHead>Payment Status</TableHead>
-                  <TableHead>Fulfillment</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {orders.map((order) => {
-                  const sr = order.shiprocket;
-                  const isSynced = Boolean(sr?.orderId || sr?.shipmentId);
-                  const hasAwb = Boolean(sr?.awbCode);
-                  const customerName = order.shippingDetails?.fullName || "Customer";
-                  const orderDate = getOrderDate(order);
-                  const isValidDate = orderDate !== null;
-                  const itemEntry = orderItemsMap[order.order_id];
-                  const isItemsLoading =
-                    itemEntry === undefined || itemEntry === "loading";
-                  const items = Array.isArray(itemEntry) ? itemEntry : [];
+        {!loading &&
+          orders &&
+          orders.length > 0 &&
+          orders.map((order) => {
+            const sr = order.shiprocket as any;
+            const isSynced = Boolean(
+              sr?.orderId ||
+                sr?.shipmentId ||
+                sr?.awbCode ||
+                sr?.order_id ||
+                sr?.shipment_id ||
+                sr?.awb_code
+            );
+            const hasAwb = Boolean(sr?.awbCode || sr?.awb_code);
+            const awbCode = sr?.awbCode || sr?.awb_code;
+            const srStatus = sr?.status || "";
+            const isCancelled =
+              order.order_status?.toLowerCase() === "cancelled" ||
+              srStatus.toUpperCase() === "CANCELLED" ||
+              srStatus.toUpperCase() === "CANCELED";
 
-                  return (
-                    <TableRow key={order._id || order.id} className="hover:bg-slate-50/50 transition-colors">
-                      <TableCell>
-                        <div className="font-semibold text-stone-900">
-                          {customerName}
-                        </div>
-                        {order.shippingDetails?.phone && (
-                          <div className="text-xs text-stone-500 font-normal">
-                            {order.shippingDetails.phone}
-                          </div>
-                        )}
-                      </TableCell>
-                      <TableCell className="whitespace-normal min-w-[200px] max-w-[260px]">
-                        {isItemsLoading ? (
-                          <Skeleton className="h-4 w-32" />
-                        ) : items.length > 0 ? (
-                          <div className="space-y-1.5">
-                            {items.slice(0, 2).map((item, idx) => (
-                              <div
-                                key={`${order.order_id}-${item.product_id || idx}`}
-                                className="flex items-center gap-2"
-                              >
-                                {item.image ? (
-                                  <img
-                                    src={item.image}
-                                    alt={item.name}
-                                    className="h-8 w-8 rounded-md object-cover border border-stone-200 bg-stone-50 shrink-0"
-                                  />
-                                ) : (
-                                  <div className="h-8 w-8 rounded-md border border-stone-200 bg-stone-50 text-stone-400 flex items-center justify-center shrink-0">
-                                    <Package className="size-3.5" />
-                                  </div>
-                                )}
-                                <div className="min-w-0 flex items-center gap-1.5">
-                                  <span
-                                    className="text-xs font-semibold text-stone-800 line-clamp-1"
-                                    title={item.name}
-                                  >
-                                    {item.name}
-                                  </span>
-                                  <span className="text-[10px] font-bold text-stone-600 bg-stone-100 px-1.5 py-0.5 rounded shrink-0">
-                                    ×{item.quantity}
-                                  </span>
-                                </div>
-                              </div>
-                            ))}
-                            {items.length > 2 && (
-                              <p className="text-[11px] font-medium text-stone-500 pl-10">
-                                +{items.length - 2} more item
-                                {items.length - 2 > 1 ? "s" : ""}
-                              </p>
-                            )}
-                          </div>
-                        ) : (
-                          <span className="text-xs text-stone-400">—</span>
-                        )}
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap">
-                        {isValidDate ? (
-                          <div className="space-y-0.5">
-                            <div className="text-xs font-semibold text-stone-800">
-                              {orderDate.toLocaleDateString("en-IN", {
-                                day: "2-digit",
-                                month: "short",
-                                year: "numeric",
-                              })}
-                            </div>
-                            <div className="text-[11px] text-stone-400">
-                              {orderDate.toLocaleTimeString("en-IN", {
-                                hour: "2-digit",
-                                minute: "2-digit",
-                                hour12: true,
-                              })}
-                            </div>
-                          </div>
-                        ) : (
-                          <span className="text-xs text-stone-400">—</span>
-                        )}
-                      </TableCell>
-                      <TableCell className="font-bold text-emerald-800">
-                        ₹{Number(order.amount).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                      </TableCell>
-                      <TableCell>
-                        <span
-                          className={`px-3 py-1 text-xs font-bold rounded-full border uppercase tracking-wider ${
-                            statusStyles[order.order_status] ?? "bg-stone-100 text-stone-605 border-stone-200"
-                          }`}
+            const customerName = order.shippingDetails?.fullName || "Customer";
+            const phone = order.shippingDetails?.phone || "";
+            const email = order.shippingDetails?.email || "";
+            const addr = order.shippingDetails;
+            const shortLocation = [addr?.city, addr?.state].filter(Boolean).join(", ");
+            const fullAddress = addr?.pinCode
+              ? `${shortLocation || addr?.street || ""}${shortLocation || addr?.street ? " - " : ""}${addr.pinCode}`
+              : shortLocation || addr?.street || "";
+            const fullAddressTitle = [addr?.street, addr?.city, addr?.state, addr?.pinCode]
+              .filter(Boolean)
+              .join(", ");
+
+            const orderDate = getOrderDate(order);
+            const isValidDate = orderDate !== null;
+            const itemEntry = orderItemsMap[order.order_id];
+            const isItemsLoading =
+              itemEntry === undefined || itemEntry === "loading";
+            const items = Array.isArray(itemEntry) ? itemEntry : [];
+
+            const paymentMethodLabel =
+              order.paymentMethod?.toLowerCase() === "cod"
+                ? "COD"
+                : order.paymentMethod
+                ? order.paymentMethod.toUpperCase()
+                : "PREPAID";
+
+            const isEditingRemark = editingRemarkOrderId === order.order_id;
+            const isSavingRemark = savingRemarkOrderId === order.order_id;
+
+            return (
+              <div
+                key={order._id || order.id}
+                className={`rounded-xl border px-4 py-2.5 shadow-2xs transition hover:shadow-sm ${
+                  isCancelled
+                    ? "border-red-200 bg-red-50/20"
+                    : "border-stone-200 bg-white"
+                }`}
+              >
+                {/* Line 1: Customer, Phone, Product, Date, Amount, Status Badges */}
+                <div className="flex flex-wrap lg:flex-nowrap items-center justify-between gap-x-4 gap-y-2">
+                  <div className="flex flex-wrap lg:flex-nowrap items-center gap-x-4 gap-y-1.5 min-w-0 flex-1">
+                    {/* Customer + Phone */}
+                    <div className="min-w-[155px] max-w-[200px] shrink-0">
+                      <p className="text-sm font-bold text-stone-900 truncate" title={customerName}>
+                        {customerName}
+                      </p>
+                      {phone ? (
+                        <a
+                          href={`tel:${phone}`}
+                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-800 hover:underline"
                         >
-                          {order.order_status === "created" ? "Order Placed" : order.order_status}
-                        </span>
-                      </TableCell>
-                      <TableCell>
-                        {sr?.status ? (
-                          <div className="space-y-0.5">
+                          <Phone className="size-3 text-emerald-600 shrink-0" />
+                          {phone}
+                        </a>
+                      ) : email ? (
+                        <p className="text-[11px] text-stone-500 truncate">{email}</p>
+                      ) : null}
+                    </div>
+
+                    {/* Product */}
+                    <div className="min-w-[180px] max-w-[280px] flex-1">
+                      {isItemsLoading ? (
+                        <Skeleton className="h-5 w-32" />
+                      ) : items.length > 0 ? (
+                        <div className="flex items-center gap-2 min-w-0">
+                          {items[0].image ? (
+                            <img
+                              src={items[0].image}
+                              alt={items[0].name}
+                              className="h-7 w-7 rounded-md object-cover border border-stone-200 bg-stone-50 shrink-0"
+                            />
+                          ) : (
+                            <div className="h-7 w-7 rounded-md border border-stone-200 bg-stone-50 text-stone-400 flex items-center justify-center shrink-0">
+                              <Package className="size-3.5" />
+                            </div>
+                          )}
+                          <span
+                            className="text-xs font-semibold text-stone-800 truncate"
+                            title={items.map((i) => `${i.name} ×${i.quantity}`).join(", ")}
+                          >
+                            {items[0].name}
+                          </span>
+                          <span className="text-[10px] font-bold text-stone-700 bg-stone-100 px-1.5 py-0.5 rounded shrink-0">
+                            ×{items[0].quantity}
+                          </span>
+                          {items.length > 1 && (
                             <span
-                              className={`px-2.5 py-0.5 text-[11px] font-bold rounded-full border uppercase tracking-wider ${
-                                sr.status === "DELIVERED"
-                                  ? "bg-emerald-100 text-emerald-800 border-emerald-200"
-                                  : hasAwb
-                                  ? "bg-blue-100 text-blue-800 border-blue-200"
-                                  : "bg-amber-100 text-amber-800 border-amber-200"
-                              }`}
+                              className="text-[10px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded shrink-0"
+                              title={items.slice(1).map((i) => `${i.name} ×${i.quantity}`).join(", ")}
                             >
-                              {sr.status}
+                              +{items.length - 1}
                             </span>
-                            {sr.courierName && (
-                              <p className="text-[11px] text-stone-500 font-medium">
-                                {sr.courierName}
-                              </p>
-                            )}
-                          </div>
-                        ) : isSynced ? (
-                          <span className="px-2 py-0.5 text-[11px] font-semibold rounded bg-stone-100 text-stone-600 border border-stone-200">
-                            Synced
+                          )}
+                        </div>
+                      ) : (
+                        <span className="text-xs text-stone-400">—</span>
+                      )}
+                    </div>
+
+                    {/* Date & Time */}
+                    {isValidDate && (
+                      <div className="text-xs whitespace-nowrap shrink-0 min-w-[92px]">
+                        <p className="font-semibold text-stone-800">
+                          {orderDate.toLocaleDateString("en-IN", {
+                            day: "2-digit",
+                            month: "short",
+                            year: "numeric",
+                          })}
+                        </p>
+                        <p className="text-[10px] text-stone-400">
+                          {orderDate.toLocaleTimeString("en-IN", {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                            hour12: true,
+                          })}
+                        </p>
+                      </div>
+                    )}
+
+                    {/* Amount */}
+                    <p className="text-sm font-extrabold text-emerald-800 whitespace-nowrap shrink-0 min-w-[82px]">
+                      ₹
+                      {Number(order.amount).toLocaleString("en-IN", {
+                        minimumFractionDigits: 2,
+                      })}
+                    </p>
+                  </div>
+
+                  {/* Status Pills */}
+                  <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                    <span
+                      className={`px-2 py-0.5 text-[10px] font-bold rounded-full border uppercase tracking-wider ${
+                        paymentMethodLabel === "COD"
+                          ? "bg-orange-50 text-orange-700 border-orange-200"
+                          : "bg-indigo-50 text-indigo-700 border-indigo-200"
+                      }`}
+                    >
+                      {paymentMethodLabel}
+                    </span>
+                    <span
+                      className={`px-2 py-0.5 text-[10px] font-bold rounded-full border uppercase tracking-wider ${
+                        statusStyles[order.order_status] ??
+                        "bg-stone-100 text-stone-600 border-stone-200"
+                      }`}
+                    >
+                      {order.order_status === "created"
+                        ? "Order Placed"
+                        : order.order_status}
+                    </span>
+                    {srStatus ? (
+                      <span
+                        className={`px-2 py-0.5 text-[10px] font-bold rounded-full border uppercase tracking-wider ${
+                          srStatus.toUpperCase() === "DELIVERED"
+                            ? "bg-emerald-100 text-emerald-800 border-emerald-200"
+                            : srStatus.toUpperCase().includes("CANCEL")
+                            ? "bg-red-100 text-red-700 border-red-200"
+                            : hasAwb
+                            ? "bg-blue-100 text-blue-800 border-blue-200"
+                            : "bg-amber-100 text-amber-800 border-amber-200"
+                        }`}
+                      >
+                        {srStatus}
+                      </span>
+                    ) : isSynced ? (
+                      <span className="px-2 py-0.5 text-[10px] font-semibold rounded-full bg-stone-100 text-stone-700 border border-stone-200">
+                        Synced
+                      </span>
+                    ) : (
+                      <span className="px-2 py-0.5 text-[10px] font-medium rounded-full bg-stone-100 text-stone-500 border border-stone-200">
+                        Not Synced
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Line 2: Address, Meta, Remark & Action Buttons */}
+                <div className="mt-2 pt-2 border-t border-stone-100 flex flex-wrap lg:flex-nowrap items-center justify-between gap-2.5">
+                  <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1 text-[11px]">
+                    {fullAddress && (
+                      <span
+                        className="inline-flex items-center gap-1 text-stone-600 max-w-[230px] truncate"
+                        title={fullAddressTitle}
+                      >
+                        <MapPin className="size-3 text-stone-400 shrink-0" />
+                        <span className="truncate">{fullAddress}</span>
+                      </span>
+                    )}
+                    {order.couponCode && (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 px-1.5 py-0.5 rounded shrink-0">
+                        <Tag className="size-2.5" />
+                        {order.couponCode}
+                      </span>
+                    )}
+                    {Boolean(order.coinsUsed && order.coinsUsed > 0) && (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200 px-1.5 py-0.5 rounded shrink-0">
+                        <Coins className="size-2.5" />
+                        -{order.coinsUsed}
+                      </span>
+                    )}
+                    {Boolean(order.coinsEarned && order.coinsEarned > 0) && (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold bg-stone-100 text-stone-700 border border-stone-200 px-1.5 py-0.5 rounded shrink-0">
+                        <Coins className="size-2.5 text-amber-600" />
+                        {order.coinsReverted ? (
+                          <span className="line-through text-red-600">
+                            +{order.coinsEarned}
                           </span>
                         ) : (
-                          <span className="text-xs text-stone-400 font-medium">
-                            Not Synced
-                          </span>
+                          `+${order.coinsEarned}`
                         )}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex items-center justify-end gap-2">
-                          {!isSynced && (
-                            <button
-                              type="button"
-                              disabled={syncingOrderId === order.order_id}
-                              onClick={() => handlePushToShiprocket(order.order_id)}
-                              className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white transition cursor-pointer disabled:opacity-60 whitespace-nowrap"
-                            >
-                              {syncingOrderId === order.order_id ? (
-                                <Loader2 className="size-3.5 animate-spin" />
-                              ) : (
-                                <Truck className="size-3.5" />
-                              )}
-                              <span>
-                                {syncingOrderId === order.order_id
-                                  ? "Pushing..."
-                                  : "Push to Shiprocket"}
-                              </span>
-                            </button>
+                      </span>
+                    )}
+                    {awbCode && (
+                      <span className="font-mono text-[10px] text-stone-500 bg-stone-50 border border-stone-200 px-1.5 py-0.5 rounded shrink-0">
+                        AWB: {awbCode}
+                      </span>
+                    )}
+
+                    {/* Inline Remark */}
+                    {isEditingRemark ? (
+                      <div className="flex items-center gap-1.5 flex-1 min-w-[200px] max-w-sm">
+                        <input
+                          type="text"
+                          maxLength={500}
+                          autoFocus
+                          value={remarkDraft}
+                          onChange={(e) => setRemarkDraft(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") handleSaveRemark(order.order_id);
+                            if (e.key === "Escape") {
+                              setEditingRemarkOrderId(null);
+                              setRemarkDraft("");
+                            }
+                          }}
+                          placeholder="Add remark..."
+                          className="flex-1 min-w-0 rounded-md border border-emerald-400 bg-white px-2 py-1 text-[11px] font-medium text-stone-800 outline-hidden focus:ring-1 focus:ring-emerald-200"
+                        />
+                        <button
+                          type="button"
+                          disabled={isSavingRemark}
+                          onClick={() => handleSaveRemark(order.order_id)}
+                          className="inline-flex items-center justify-center p-1 rounded-md bg-emerald-700 hover:bg-emerald-800 text-white cursor-pointer disabled:opacity-60"
+                          title="Save Remark"
+                        >
+                          {isSavingRemark ? (
+                            <Loader2 className="size-3 animate-spin" />
+                          ) : (
+                            <Check className="size-3" />
                           )}
-                          <Link href={`${adminBase}/orders/userspecific?userId=${order.user_id}&orderId=${order.order_id}`}>
-                            <button className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-800 transition cursor-pointer whitespace-nowrap">
-                              Show More
-                            </button>
-                          </Link>
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.preventDefault();
-                              e.stopPropagation();
-                              setDeleteTarget({
-                                orderId: order.order_id,
-                                customerName,
-                                step: 1,
-                              });
-                            }}
-                            className="p-1.5 text-stone-400 hover:text-red-700 hover:bg-red-50 rounded-lg transition cursor-pointer"
-                            title="Delete Order"
-                          >
-                            <Trash2 className="size-4" />
-                          </button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isSavingRemark}
+                          onClick={() => {
+                            setEditingRemarkOrderId(null);
+                            setRemarkDraft("");
+                          }}
+                          className="inline-flex items-center justify-center p-1 rounded-md border border-stone-200 bg-white hover:bg-stone-100 text-stone-600 cursor-pointer"
+                          title="Cancel"
+                        >
+                          <X className="size-3" />
+                        </button>
+                      </div>
+                    ) : order.remark ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingRemarkOrderId(order.order_id);
+                          setRemarkDraft(order.remark || "");
+                        }}
+                        className="inline-flex items-center gap-1 rounded-md bg-amber-50 hover:bg-amber-100 border border-amber-200 px-2 py-0.5 text-[11px] font-medium text-amber-900 max-w-[260px] cursor-pointer"
+                        title={`Remark: ${order.remark} (click to edit)`}
+                      >
+                        <Pencil className="size-2.5 text-amber-700 shrink-0" />
+                        <span className="truncate">{order.remark}</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingRemarkOrderId(order.order_id);
+                          setRemarkDraft("");
+                        }}
+                        className="inline-flex items-center gap-1 rounded-md border border-dashed border-stone-300 bg-stone-50 hover:bg-stone-100 px-2 py-0.5 text-[10px] font-semibold text-stone-600 transition cursor-pointer shrink-0"
+                      >
+                        <MessageSquarePlus className="size-3 text-stone-500" />
+                        Remark
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Compact Actions */}
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {!isSynced && !isCancelled && (
+                      <button
+                        type="button"
+                        disabled={syncingOrderId === order.order_id}
+                        onClick={() => handlePushToShiprocket(order.order_id)}
+                        className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-md bg-emerald-700 hover:bg-emerald-800 text-white transition cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                      >
+                        {syncingOrderId === order.order_id ? (
+                          <Loader2 className="size-3 animate-spin" />
+                        ) : (
+                          <Truck className="size-3" />
+                        )}
+                        <span>
+                          {syncingOrderId === order.order_id
+                            ? "Pushing..."
+                            : "Push to Shiprocket"}
+                        </span>
+                      </button>
+                    )}
+
+                    {!isCancelled && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setCancelTarget({
+                            orderId: order.order_id,
+                            customerName,
+                            isSynced,
+                            remark: order.remark || "",
+                          })
+                        }
+                        className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-md border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 transition cursor-pointer whitespace-nowrap"
+                      >
+                        <Ban className="size-3" />
+                        Cancel
+                      </button>
+                    )}
+
+                    <Link
+                      href={`${adminBase}/orders/userspecific?userId=${order.user_id}&orderId=${order.order_id}`}
+                    >
+                      <button className="text-[11px] font-semibold px-2.5 py-1 rounded-md bg-stone-100 hover:bg-stone-200 text-stone-800 transition cursor-pointer whitespace-nowrap">
+                        Show More
+                      </button>
+                    </Link>
+
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setDeleteTarget({
+                          orderId: order.order_id,
+                          customerName,
+                          step: 1,
+                        });
+                      }}
+                      className="p-1 text-stone-400 hover:text-red-700 hover:bg-red-50 rounded-md transition cursor-pointer"
+                      title="Delete Order"
+                    >
+                      <Trash2 className="size-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+      </div>
+
+      {/* Cancel Order Modal with Optional Remark */}
+      {cancelTarget && (
+        <div
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => !cancelling && setCancelTarget(null)}
+        >
+          <div
+            className="bg-white rounded-2xl border border-stone-200 shadow-2xl max-w-md w-full p-6 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-full bg-red-100 text-red-600 flex items-center justify-center shrink-0">
+                <Ban className="size-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-stone-900">
+                  Cancel this order?
+                </h3>
+                <p className="text-xs sm:text-sm text-stone-600 mt-1 leading-relaxed">
+                  Order <span className="font-mono font-semibold">#{cancelTarget.orderId}</span> by{" "}
+                  <span className="font-semibold">{cancelTarget.customerName}</span> will be marked
+                  cancelled
+                  {cancelTarget.isSynced ? " (we'll also attempt to cancel it in Shiprocket)" : ""}
+                  , stock will be restored, and any bonus coins earned will be deducted.
+                </p>
+              </div>
             </div>
-          )}
-        </CardContent>
-      </Card>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-stone-700">
+                Remark / Cancel Reason (optional)
+              </label>
+              <textarea
+                rows={3}
+                maxLength={500}
+                value={cancelTarget.remark}
+                onChange={(e) =>
+                  setCancelTarget((prev) =>
+                    prev ? { ...prev, remark: e.target.value } : null
+                  )
+                }
+                placeholder="e.g. Customer denied on confirmation call / Wrong address"
+                className="w-full rounded-xl border border-stone-300 px-3 py-2 text-xs sm:text-sm text-stone-800 outline-hidden focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 resize-none"
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5 pt-1">
+              <button
+                type="button"
+                disabled={cancelling}
+                onClick={() => setCancelTarget(null)}
+                className="px-4 py-2 rounded-lg text-xs font-semibold border border-stone-200 text-stone-700 hover:bg-stone-100 cursor-pointer"
+              >
+                Keep Order
+              </button>
+              <button
+                type="button"
+                disabled={cancelling}
+                onClick={confirmCancelOrder}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold bg-red-600 hover:bg-red-700 text-white cursor-pointer disabled:opacity-60"
+              >
+                {cancelling && <Loader2 className="size-3.5 animate-spin" />}
+                {cancelling ? "Cancelling..." : "Confirm Cancel"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* 2-Step Order Delete Confirmation Modal */}
       {deleteTarget && (

@@ -45,6 +45,9 @@ export interface IOrder {
   couponCode?: string;
   coinsUsed?: number;
   coinDiscount?: number;
+  coinsEarned?: number;
+  coinsReverted?: boolean;
+  remark?: string;
   shiprocket?: IShiprocket;
   createdAt?: Date;
   updatedAt?: Date | null;
@@ -71,6 +74,9 @@ const orderSchema = new Schema(
     couponCode: { type: String, default: "" },
     coinsUsed: { type: Number, default: 0 },
     coinDiscount: { type: Number, default: 0 },
+    coinsEarned: { type: Number, default: 0 },
+    coinsReverted: { type: Boolean, default: false },
+    remark: { type: String, default: "" },
     shiprocket: {
       orderId: { type: Number, default: null },
       shipmentId: { type: Number, default: null },

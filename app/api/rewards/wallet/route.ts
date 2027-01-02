@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import connectDB from "@/db/mongoose";
-import { CoinWallet, Order } from "@/db/models";
+import { CoinWallet } from "@/db/models";
+import { getActivePriorOrdersCount } from "@/lib/coins";
 
 export const dynamic = "force-dynamic";
 
@@ -19,13 +20,16 @@ export async function GET(req: Request) {
     }
 
     const cleanPhone = phone.replace(/\D/g, "").slice(-10);
+    if (cleanPhone.length !== 10) {
+      return NextResponse.json(
+        { success: false, message: "Valid 10-digit phone number is required" },
+        { status: 400 }
+      );
+    }
 
     const [wallet, priorOrdersCount] = await Promise.all([
       CoinWallet.findOne({ phone: cleanPhone }).lean(),
-      Order.countDocuments({
-        "shippingDetails.phone": new RegExp(cleanPhone + "$"),
-        order_status: { $in: ["created", "paid"] },
-      }),
+      getActivePriorOrdersCount(cleanPhone),
     ]);
     const canUseCoins = priorOrdersCount >= 1;
 

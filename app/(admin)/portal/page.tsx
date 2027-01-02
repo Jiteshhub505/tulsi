@@ -64,6 +64,11 @@ export type Order = {
   };
   paymentMethod?: string;
   couponCode?: string;
+  coinsUsed?: number;
+  coinDiscount?: number;
+  coinsEarned?: number;
+  coinsReverted?: boolean;
+  remark?: string;
   shiprocket?: {
     orderId?: number;
     shipmentId?: number;

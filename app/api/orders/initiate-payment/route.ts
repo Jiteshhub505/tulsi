@@ -3,6 +3,7 @@ import { Cart, CartItem, Product } from "@/db/models";
 import { getCartUserId } from "@/lib/cart/getCartUserId";
 import { evaluateCartCoupon } from "@/lib/coupons/serverCoupon";
 import { getStandardUnitPrice } from "@/lib/coupons/bogo";
+import { getActivePriorOrdersCount, getMaxRedeemableCoins } from "@/lib/coins";
 import Razorpay from "razorpay";
 
 export const POST = async (req: Request) => {
@@ -69,18 +70,17 @@ export const POST = async (req: Request) => {
     const subtotalAfterCoupon = subtotal - discount;
 
     let coinDiscount = 0;
-    if (coinsToUse > 0 && phone) {
-      const cleanPhone = phone.replace(/\D/g, "").slice(-10);
-      const { CoinWallet, Order } = await import("@/db/models");
+    const requestedCoins = Math.max(0, Math.floor(Number(coinsToUse) || 0));
+    if (requestedCoins > 0 && cleanPhone.length === 10) {
+      const { CoinWallet } = await import("@/db/models");
       const [wallet, priorOrders] = await Promise.all([
         CoinWallet.findOne({ phone: cleanPhone }),
-        Order.countDocuments({
-          "shippingDetails.phone": new RegExp(cleanPhone + "$"),
-          order_status: { $in: ["created", "paid"] },
-        }),
+        getActivePriorOrdersCount(cleanPhone),
       ]);
-      if (priorOrders >= 1 && wallet && wallet.balance >= coinsToUse) {
-        coinDiscount = Math.min(coinsToUse, Math.floor(subtotalAfterCoupon * 0.5));
+      const maxAllowed = getMaxRedeemableCoins(subtotalAfterCoupon);
+      if (priorOrders >= 1 && wallet && wallet.balance > 0 && maxAllowed > 0) {
+        const usable = Math.min(requestedCoins, wallet.balance, maxAllowed);
+        coinDiscount = usable;
       }
     }
 

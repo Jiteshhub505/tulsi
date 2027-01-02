@@ -385,9 +385,16 @@ export default function UserSpecificAction() {
     ? `${tx.shippingDetails.street}, ${tx.shippingDetails.city}, ${tx.shippingDetails.state} - ${tx.shippingDetails.pinCode}`
     : null;
 
-  const sr = tx?.shiprocket;
-  const isSynced = Boolean(sr?.orderId || sr?.shipmentId);
-  const hasAwb = Boolean(sr?.awbCode);
+  const sr = tx?.shiprocket as any;
+  const isSynced = Boolean(
+    sr?.orderId ||
+      sr?.shipmentId ||
+      sr?.awbCode ||
+      sr?.order_id ||
+      sr?.shipment_id ||
+      sr?.awb_code
+  );
+  const hasAwb = Boolean(sr?.awbCode || sr?.awb_code);
   const isPickupScheduled = Boolean(sr?.pickupTokenNumber || sr?.pickupScheduledDate);
   const isCancelled = sr?.status === "CANCELLED" || tx?.order_status === "cancelled";
 

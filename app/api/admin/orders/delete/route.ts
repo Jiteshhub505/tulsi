@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import connectDB from "@/db/mongoose";
 import { Order, OrderItem, Product } from "@/db/models";
+import { reverseOrderCoins } from "@/lib/coins";
 
 export async function DELETE(req: Request) {
   await connectDB();
@@ -15,9 +16,9 @@ export async function DELETE(req: Request) {
       );
     }
 
-    const deletedOrder = await Order.findOneAndDelete({
-      $or: [{ order_id: orderId }, { _id: orderId }],
-    });
+    const deletedOrder =
+      (await Order.findOneAndDelete({ order_id: orderId })) ||
+      (await Order.findOneAndDelete({ _id: orderId }));
 
     if (!deletedOrder) {
       return NextResponse.json(
@@ -26,15 +27,21 @@ export async function DELETE(req: Request) {
       );
     }
 
+    // Claw back coins earned on this order (and refund any coins redeemed on it)
+    const coinAdjustment = await reverseOrderCoins(deletedOrder, "Order deleted", {
+      skipLock: true,
+    });
+
     const orderItems = await OrderItem.find({
       $or: [{ order_id: orderId }, { order_id: deletedOrder.order_id }],
     });
 
     for (const item of orderItems) {
       if (item.product_id && item.quantity > 0) {
-        await Product.findByIdAndUpdate(item.product_id, {
-          $inc: { inStock: item.quantity },
-        });
+        await Product.updateOne(
+          { _id: item.product_id, inStock: { $type: "number" } },
+          { $inc: { inStock: item.quantity } }
+        );
       }
     }
 
@@ -44,6 +51,7 @@ export async function DELETE(req: Request) {
 
     return NextResponse.json({
       success: true,
+      coinAdjustment,
       message: `Order #${orderId} deleted successfully`,
     });
   } catch (error: any) {

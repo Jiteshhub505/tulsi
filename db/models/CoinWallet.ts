@@ -1,7 +1,13 @@
 import mongoose, { Schema, models, model } from "mongoose";
 
 export interface ICoinTransaction {
-  type: "welcome" | "order_earn" | "order_redeem" | "bonus";
+  type:
+    | "welcome"
+    | "order_earn"
+    | "order_redeem"
+    | "order_cancel_reversal"
+    | "order_cancel_refund"
+    | "bonus";
   amount: number;
   orderId?: string;
   description: string;
@@ -26,7 +32,14 @@ const coinTransactionSchema = new Schema<ICoinTransaction>(
   {
     type: {
       type: String,
-      enum: ["welcome", "order_earn", "order_redeem", "bonus"],
+      enum: [
+        "welcome",
+        "order_earn",
+        "order_redeem",
+        "order_cancel_reversal",
+        "order_cancel_refund",
+        "bonus",
+      ],
       required: true,
     },
     amount: { type: Number, required: true },

@@ -24,6 +24,16 @@ export async function POST(req: Request) {
       );
     }
 
+    if (order.shiprocket?.orderId || order.shiprocket?.shipmentId) {
+      return NextResponse.json({
+        success: true,
+        alreadySynced: true,
+        message: "Order is already synced with Shiprocket",
+        shiprocket: order.shiprocket,
+        order,
+      });
+    }
+
     const orderItems = await OrderItem.find({ order_id: orderId });
     const productIds = orderItems.map((item) => item.product_id);
     const products = await Product.find({ _id: { $in: productIds } });

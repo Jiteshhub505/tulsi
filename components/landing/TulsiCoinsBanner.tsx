@@ -181,7 +181,7 @@ export default function TulsiCoinsBanner() {
               {t("Instant Discount")}
             </h4>
             <p className="text-xs sm:text-sm text-stone-500 max-w-[260px] leading-relaxed font-medium">
-              {t("Apply coins to pay up to 50% of your cart total at checkout.")}
+              {t("Apply coins to pay up to 5% of your product total from your 2nd order.")}
             </p>
           </div>
 

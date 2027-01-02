@@ -3,6 +3,7 @@ import { Cart, CartItem, Order, OrderItem, Product } from "@/db/models";
 import { getCartUserId } from "@/lib/cart/getCartUserId";
 import { evaluateCartCoupon } from "@/lib/coupons/serverCoupon";
 import { getEffectiveDeliveredQuantity, getStandardUnitPrice } from "@/lib/coupons/bogo";
+import { getActivePriorOrdersCount, getMaxRedeemableCoins } from "@/lib/coins";
 
 export const POST = async (req: Request) => {
   await connectDB();
@@ -93,46 +94,74 @@ export const POST = async (req: Request) => {
     }
     const subtotalAfterCoupon = subtotal - discount;
 
-    // Apply Tulsi Coins (only redeemable from 2nd order onwards)
+    // Apply Tulsi Coins (only from 2nd non-cancelled order onwards, capped at 5% of product price)
     let coinDiscount = 0;
     let validatedCoinsUsed = 0;
-    let wallet: any = null;
+    const requestedCoins = Math.max(0, Math.floor(Number(coinsToUse) || 0));
 
-    if (cleanPhone) {
+    if (cleanPhone.length === 10 && requestedCoins > 0) {
       const CoinWallet = (await import("@/db/models")).CoinWallet;
       const [foundWallet, priorOrders] = await Promise.all([
         CoinWallet.findOne({ phone: cleanPhone }),
-        Order.countDocuments({
-          "shippingDetails.phone": new RegExp(cleanPhone + "$"),
-          order_status: { $in: ["created", "paid"] },
-        }),
+        getActivePriorOrdersCount(cleanPhone),
       ]);
-      wallet = foundWallet || (await CoinWallet.create({ phone: cleanPhone, balance: 0, totalEarned: 0, totalSpent: 0, history: [] }));
-      if (priorOrders >= 1 && coinsToUse > 0 && wallet.balance >= coinsToUse) {
-        coinDiscount = Math.min(coinsToUse, Math.floor(subtotalAfterCoupon * 0.5));
-        validatedCoinsUsed = coinDiscount;
+      const maxAllowed = getMaxRedeemableCoins(subtotalAfterCoupon);
+      if (priorOrders >= 1 && foundWallet && foundWallet.balance > 0 && maxAllowed > 0) {
+        const usable = Math.min(requestedCoins, foundWallet.balance, maxAllowed);
+        if (usable > 0) {
+          coinDiscount = usable;
+          validatedCoinsUsed = usable;
+        }
+      }
+    }
+
+    const orderId = `local_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+
+    // Atomically deduct redeemed coins before creating order to prevent double-spend
+    if (cleanPhone.length === 10 && validatedCoinsUsed > 0) {
+      const CoinWallet = (await import("@/db/models")).CoinWallet;
+      const deducted = await CoinWallet.findOneAndUpdate(
+        { phone: cleanPhone, balance: { $gte: validatedCoinsUsed } },
+        {
+          $inc: { balance: -validatedCoinsUsed, totalSpent: validatedCoinsUsed },
+          $push: {
+            history: {
+              type: "order_redeem",
+              amount: -validatedCoinsUsed,
+              orderId,
+              description: `🪙 Redeemed on Order #${orderId}`,
+              date: new Date(),
+            },
+          },
+        },
+        { new: true }
+      );
+      if (!deducted) {
+        validatedCoinsUsed = 0;
+        coinDiscount = 0;
       }
     }
 
     const shippingFee = paymentMethod === "cod" ? 50 : 0;
     const amount = Math.max(1, subtotalAfterCoupon - coinDiscount + shippingFee);
-
-    const orderId = `local_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    const earnedCoins = cleanPhone.length === 10 ? Math.floor(Math.random() * 11) + 10 : 0;
 
     const order = await Order.create({
       order_id: orderId,
       user_id: userId,
       amount,
       currency: "INR",
-      order_status: paymentMethod === "cod" ? "created" : "paid",
+      order_status: "created",
       shippingDetails,
-      paymentMethod,
+      paymentMethod: "cod",
       couponCode: safeCoupon,
       coinsUsed: validatedCoinsUsed,
       coinDiscount: coinDiscount,
+      coinsEarned: earnedCoins,
+      coinsReverted: false,
     });
 
-    // Update wallet, order items, inventory stock, and cart status in parallel
+    // Update wallet bonus coins, order items, inventory stock, and cart status in parallel
     const resolvedOrderItems = cartItemsWithMeta.map((item) => ({
       order_id: orderId,
       product_id: item.productId,
@@ -149,7 +178,7 @@ export const POST = async (req: Request) => {
       .filter((item) => item.product_id && item.quantity > 0)
       .map((item) => ({
         updateOne: {
-          filter: { _id: item.product_id },
+          filter: { _id: item.product_id, inStock: { $type: "number" } },
           update: { $inc: { inStock: -item.quantity } },
         },
       }));
@@ -158,31 +187,27 @@ export const POST = async (req: Request) => {
       postOrderTasks.push(Product.bulkWrite(stockBulkOps));
     }
 
-    if (wallet) {
-      if (validatedCoinsUsed > 0) {
-        wallet.balance = Math.max(0, wallet.balance - validatedCoinsUsed);
-        wallet.totalSpent = (wallet.totalSpent || 0) + validatedCoinsUsed;
-        wallet.history.push({
-          type: "order_redeem",
-          amount: -validatedCoinsUsed,
-          orderId,
-          description: `🪙 Redeemed on Order #${orderId}`,
-          date: new Date(),
-        });
-      }
-      const earnedCoins = Math.floor(Math.random() * 11) + 10;
-      if (earnedCoins > 0) {
-        wallet.balance += earnedCoins;
-        wallet.totalEarned = (wallet.totalEarned || 0) + earnedCoins;
-        wallet.history.push({
-          type: "order_earn",
-          amount: earnedCoins,
-          orderId,
-          description: `🌿 ${earnedCoins} Bonus Tulsi Coins on Order #${orderId}`,
-          date: new Date(),
-        });
-      }
-      postOrderTasks.push(wallet.save());
+    if (cleanPhone.length === 10 && earnedCoins > 0) {
+      const CoinWallet = (await import("@/db/models")).CoinWallet;
+      postOrderTasks.push(
+        CoinWallet.findOneAndUpdate(
+          { phone: cleanPhone },
+          {
+            $inc: { balance: earnedCoins, totalEarned: earnedCoins },
+            $push: {
+              history: {
+                type: "order_earn",
+                amount: earnedCoins,
+                orderId,
+                description: `🌿 ${earnedCoins} Bonus Tulsi Coins on Order #${orderId}`,
+                date: new Date(),
+              },
+            },
+            $setOnInsert: { phone: cleanPhone, isPhoneVerified: false, totalSpent: 0 },
+          },
+          { upsert: true, new: true }
+        )
+      );
     }
 
     await Promise.all(postOrderTasks);

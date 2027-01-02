@@ -116,9 +116,9 @@ const uiTranslations: Record<string, Record<Language, string>> = {
     hi: "बिना किसी एक्सपायरी के आपके नंबर पर कॉइन्स हमेशा सुरक्षित रहते हैं।",
   },
   "Instant Discount": { en: "Instant Discount", hi: "चेकआउट पर तुरंत छूट" },
-  "Apply coins to pay up to 50% of your cart total at checkout.": {
-    en: "Apply coins to pay up to 50% of your cart total at checkout.",
-    hi: "कार्ट के कुल मूल्य का 50% तक भुगतान कॉइन्स से सीधे करें।",
+  "Apply coins to pay up to 5% of your product total from your 2nd order.": {
+    en: "Apply coins to pay up to 5% of your product total from your 2nd order.",
+    hi: "दूसरे ऑर्डर से उत्पाद मूल्य का 5% तक भुगतान कॉइन्स से सीधे करें।",
   },
   "Step 1": { en: "Step 1", hi: "चरण 1" },
   "Step 2": { en: "Step 2", hi: "चरण 2" },

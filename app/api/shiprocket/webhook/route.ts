@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import connectDB from "@/db/mongoose";
 import { Order } from "@/db/models";
+import { isCancelledShiprocketStatus, reverseOrderCoins } from "@/lib/coins";
 
 export async function POST(req: Request) {
   await connectDB();
@@ -69,12 +70,19 @@ export async function POST(req: Request) {
             : order.shiprocket?.trackingHistory || [],
       };
 
-      // If delivered, can update main status if applicable
-      if (current_status?.toLowerCase() === "delivered") {
+      // If cancelled or RTO, mark order cancelled and claw back earned coins (refund any coins used)
+      if (isCancelledShiprocketStatus(current_status)) {
+        order.order_status = "cancelled";
         order.updatedAt = new Date();
+        await order.save();
+        await reverseOrderCoins(order, `Order ${current_status}`);
+      } else {
+        // If delivered, update timestamp
+        if (current_status?.toLowerCase() === "delivered") {
+          order.updatedAt = new Date();
+        }
+        await order.save();
       }
-
-      await order.save();
       console.log(`Shiprocket Webhook: Order ${order.order_id} updated with status ${current_status}`);
     }
 

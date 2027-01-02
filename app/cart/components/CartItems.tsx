@@ -147,10 +147,11 @@ export const CartItems = ({ loading, products, setProducts }: PropType) => {
   const subtotalAfterCoupon = subtotal - couponDiscount;
 
   const canRedeemCoins = Boolean(userWallet?.canUseCoins);
+  const maxCoinsByProductPrice = Math.floor(Math.max(0, subtotalAfterCoupon) * 0.05);
   const maxCoinsApplicable = canRedeemCoins
-    ? Math.min(userWallet?.balance || 0, Math.floor(subtotalAfterCoupon * 0.5))
+    ? Math.min(userWallet?.balance || 0, maxCoinsByProductPrice)
     : 0;
-  const coinDiscount = useCoins && canRedeemCoins ? maxCoinsApplicable : 0;
+  const coinDiscount = useCoins && canRedeemCoins && maxCoinsApplicable > 0 ? maxCoinsApplicable : 0;
   const shippingFee = paymentMethod === "cod" ? 50 : 0;
   const finalTotal = Math.max(1, subtotalAfterCoupon - coinDiscount + shippingFee);
   const cashbackCoinsEarned = Math.round(finalTotal * 0.05);
@@ -978,7 +979,7 @@ export const CartItems = ({ loading, products, setProducts }: PropType) => {
                   </span>
                 </div>
 
-                {canRedeemCoins ? (
+                {canRedeemCoins && maxCoinsApplicable > 0 ? (
                   <label className="flex items-center gap-3 p-3 bg-white border border-emerald-200 rounded-xl cursor-pointer hover:border-emerald-400 transition">
                     <input
                       type="checkbox"
@@ -991,17 +992,26 @@ export const CartItems = ({ loading, products, setProducts }: PropType) => {
                         Redeem {maxCoinsApplicable} Coins (-₹{maxCoinsApplicable})
                       </p>
                       <p className="text-[11px] text-emerald-700 font-medium">
-                        Applied instantly to this order
+                        Up to 5% of product price applied instantly
                       </p>
                     </div>
                   </label>
+                ) : canRedeemCoins ? (
+                  <div className="p-3 bg-white/80 border border-emerald-200/80 rounded-xl text-xs">
+                    <p className="font-bold text-stone-800">
+                      Up to 5% of product price allowed
+                    </p>
+                    <p className="text-[11px] text-stone-500 mt-0.5">
+                      Add higher-value products to redeem coins on this order.
+                    </p>
+                  </div>
                 ) : (
                   <div className="p-3 bg-white/80 border border-emerald-200/80 rounded-xl text-xs">
                     <p className="font-bold text-stone-800">
                       Available from your 2nd order
                     </p>
                     <p className="text-[11px] text-stone-500 mt-0.5">
-                      Login coins cannot be redeemed on your 1st order — they unlock automatically on your next order.
+                      Coins unlock from your 2nd order (up to 5% of product price). Cancelled orders do not count and their bonus coins are deducted.
                     </p>
                   </div>
                 )}

@@ -3,6 +3,7 @@ import { Order, OrderItem, Cart, CartItem, Product } from "@/db/models";
 import { getCartUserId } from "@/lib/cart/getCartUserId";
 import { evaluateCartCoupon } from "@/lib/coupons/serverCoupon";
 import { getEffectiveDeliveredQuantity, getStandardUnitPrice } from "@/lib/coupons/bogo";
+import { getActivePriorOrdersCount, getMaxRedeemableCoins } from "@/lib/coins";
 import crypto from "crypto";
 
 export const POST = async (req: Request) => {
@@ -90,28 +91,56 @@ export const POST = async (req: Request) => {
     }
     const subtotalAfterCoupon = subtotal - discount;
 
-    // Apply Tulsi Coins (only redeemable from 2nd order onwards)
+    // Apply Tulsi Coins (only from 2nd non-cancelled order onwards, capped at 5% of product price)
     let coinDiscount = 0;
     let validatedCoinsUsed = 0;
+    const requestedCoins = Math.max(0, Math.floor(Number(coinsToUse) || 0));
 
-    if (coinsToUse > 0 && cleanPhone) {
+    if (requestedCoins > 0 && cleanPhone.length === 10) {
       const CoinWallet = (await import("@/db/models")).CoinWallet;
       const [wallet, priorOrders] = await Promise.all([
         CoinWallet.findOne({ phone: cleanPhone }),
-        Order.countDocuments({
-          "shippingDetails.phone": new RegExp(cleanPhone + "$"),
-          order_status: { $in: ["created", "paid"] },
-        }),
+        getActivePriorOrdersCount(cleanPhone),
       ]);
-      if (priorOrders >= 1 && wallet && wallet.balance >= coinsToUse) {
-        coinDiscount = Math.min(coinsToUse, Math.floor(subtotalAfterCoupon * 0.5));
-        validatedCoinsUsed = coinDiscount;
+      const maxAllowed = getMaxRedeemableCoins(subtotalAfterCoupon);
+      if (priorOrders >= 1 && wallet && wallet.balance > 0 && maxAllowed > 0) {
+        const usable = Math.min(requestedCoins, wallet.balance, maxAllowed);
+        if (usable > 0) {
+          coinDiscount = usable;
+          validatedCoinsUsed = usable;
+        }
+      }
+    }
+
+    const orderId = `rzp_${razorpay_order_id.replace("order_", "")}`;
+
+    // Atomically deduct redeemed coins before creating order to prevent double-spend
+    if (cleanPhone.length === 10 && validatedCoinsUsed > 0) {
+      const CoinWallet = (await import("@/db/models")).CoinWallet;
+      const deducted = await CoinWallet.findOneAndUpdate(
+        { phone: cleanPhone, balance: { $gte: validatedCoinsUsed } },
+        {
+          $inc: { balance: -validatedCoinsUsed, totalSpent: validatedCoinsUsed },
+          $push: {
+            history: {
+              type: "order_redeem",
+              amount: -validatedCoinsUsed,
+              orderId,
+              description: `🪙 Redeemed on Order #${orderId}`,
+              date: new Date(),
+            },
+          },
+        },
+        { new: true }
+      );
+      if (!deducted) {
+        validatedCoinsUsed = 0;
+        coinDiscount = 0;
       }
     }
 
     const amount = Math.max(1, subtotalAfterCoupon - coinDiscount);
-
-    const orderId = `rzp_${razorpay_order_id.replace("order_", "")}`;
+    const earnedCoins = cleanPhone.length === 10 ? Math.floor(Math.random() * 11) + 10 : 0;
 
     const order = await Order.create({
       order_id: orderId,
@@ -124,48 +153,30 @@ export const POST = async (req: Request) => {
       couponCode: safeCoupon,
       coinsUsed: validatedCoinsUsed,
       coinDiscount: coinDiscount,
+      coinsEarned: earnedCoins,
+      coinsReverted: false,
     });
 
-    // Deduct coins & award bonus coins (create wallet for guest phone if not yet registered)
-    if (cleanPhone) {
+    // Award bonus coins atomically (create wallet for guest phone if not yet registered)
+    if (cleanPhone.length === 10 && earnedCoins > 0) {
       const CoinWallet = (await import("@/db/models")).CoinWallet;
-      let wallet = await CoinWallet.findOne({ phone: cleanPhone });
-      if (!wallet) {
-        wallet = await CoinWallet.create({
-          phone: cleanPhone,
-          balance: 0,
-          totalEarned: 0,
-          totalSpent: 0,
-          history: [],
-        });
-      }
-      if (wallet) {
-        if (validatedCoinsUsed > 0) {
-          wallet.balance = Math.max(0, wallet.balance - validatedCoinsUsed);
-          wallet.totalSpent = (wallet.totalSpent || 0) + validatedCoinsUsed;
-          wallet.history.push({
-            type: "order_redeem",
-            amount: -validatedCoinsUsed,
-            orderId,
-            description: `🪙 Redeemed on Order #${orderId}`,
-            date: new Date(),
-          });
-        }
-        // Random 10 to 20 bonus Tulsi Coins on order
-        const earnedCoins = Math.floor(Math.random() * 11) + 10;
-        if (earnedCoins > 0) {
-          wallet.balance += earnedCoins;
-          wallet.totalEarned = (wallet.totalEarned || 0) + earnedCoins;
-          wallet.history.push({
-            type: "order_earn",
-            amount: earnedCoins,
-            orderId,
-            description: `🌿 ${earnedCoins} Bonus Tulsi Coins on Order #${orderId}`,
-            date: new Date(),
-          });
-        }
-        await wallet.save();
-      }
+      await CoinWallet.findOneAndUpdate(
+        { phone: cleanPhone },
+        {
+          $inc: { balance: earnedCoins, totalEarned: earnedCoins },
+          $push: {
+            history: {
+              type: "order_earn",
+              amount: earnedCoins,
+              orderId,
+              description: `🌿 ${earnedCoins} Bonus Tulsi Coins on Order #${orderId}`,
+              date: new Date(),
+            },
+          },
+          $setOnInsert: { phone: cleanPhone, isPhoneVerified: false, totalSpent: 0 },
+        },
+        { upsert: true, new: true }
+      );
     }
 
     const resolvedOrderItems = cartItemsWithMeta.map((item) => ({
@@ -177,12 +188,13 @@ export const POST = async (req: Request) => {
 
     await OrderItem.insertMany(resolvedOrderItems);
 
-    // Automatically decrement product inventory stock for placed items
+    // Automatically decrement product inventory stock only for numeric stock values
     for (const item of resolvedOrderItems) {
       if (item.product_id && item.quantity > 0) {
-        await Product.findByIdAndUpdate(item.product_id, {
-          $inc: { inStock: -item.quantity },
-        });
+        await Product.updateOne(
+          { _id: item.product_id, inStock: { $type: "number" } },
+          { $inc: { inStock: -item.quantity } }
+        );
       }
     }
 
