@@ -14,6 +14,7 @@ import PlaceOrderButton from "@/components/payment/PlaceOrderButton";
 import LoginModal from "@/components/landing/LoginModal";
 import toast from "react-hot-toast";
 import { BUILTIN_BOGO_CODE, isPainOilProduct } from "@/lib/coupons/bogo";
+import { getPrepaidDiscount } from "@/lib/pricing";
 import {
   trackPurchase,
   trackViewCart,
@@ -105,6 +106,16 @@ export const CartItems = ({ loading, products, setProducts }: PropType) => {
   const [couponError, setCouponError] = useState("");
   const [placingOrder, setPlacingOrder] = useState(false);
   const [showCodConfirmModal, setShowCodConfirmModal] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+
+  const clearFieldError = (field: string) => {
+    setFieldErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  };
 
   const hasPainOilInCart = products.some((p) => isPainOilProduct(p));
 
@@ -152,8 +163,12 @@ export const CartItems = ({ loading, products, setProducts }: PropType) => {
     ? Math.min(userWallet?.balance || 0, maxCoinsByProductPrice)
     : 0;
   const coinDiscount = useCoins && canRedeemCoins && maxCoinsApplicable > 0 ? maxCoinsApplicable : 0;
+  const netAfterCoins = Math.max(0, subtotalAfterCoupon - coinDiscount);
+  const potentialPrepaidDiscount = getPrepaidDiscount(netAfterCoins);
+  const prepaidDiscount = paymentMethod === "razorpay" ? potentialPrepaidDiscount : 0;
+  const totalPrepaidSavings = potentialPrepaidDiscount + 50;
   const shippingFee = paymentMethod === "cod" ? 50 : 0;
-  const finalTotal = Math.max(1, subtotalAfterCoupon - coinDiscount + shippingFee);
+  const finalTotal = Math.max(1, netAfterCoins - prepaidDiscount + shippingFee);
   const cashbackCoinsEarned = Math.round(finalTotal * 0.05);
 
   const handleProceedToCheckout = () => {
@@ -318,6 +333,7 @@ export const CartItems = ({ loading, products, setProducts }: PropType) => {
 
   const handlePhoneChange = async (phoneVal: string) => {
     setShippingDetails((prev) => ({ ...prev, phone: phoneVal }));
+    clearFieldError("phone");
     const cleanPhone = phoneVal.replace(/\D/g, "").slice(-10);
 
     if (cleanPhone.length === 10) {
@@ -355,6 +371,16 @@ export const CartItems = ({ loading, products, setProducts }: PropType) => {
             state: addr.state || prev.state || "",
             pinCode: addr.pinCode || prev.pinCode || "",
           }));
+          setFieldErrors((prev) => {
+            const next = { ...prev };
+            if (addr.fullName) delete next.fullName;
+            if (addr.email) delete next.email;
+            if (addr.street) delete next.street;
+            if (addr.city) delete next.city;
+            if (addr.state) delete next.state;
+            if (addr.pinCode) delete next.pinCode;
+            return next;
+          });
           setAddressAutoFilled(true);
           const isFromSr = res.data.source === "shiprocket_database";
           toast.success(isFromSr ? "⚡ Address auto-filled from Shiprocket!" : "⚡ Saved address auto-filled!", {
@@ -439,71 +465,51 @@ export const CartItems = ({ loading, products, setProducts }: PropType) => {
 
   const handlePlaceOrder = async () => {
     const { fullName, email, phone, street, city, state, pinCode } = shippingDetails;
-    
+    const errors: Record<string, string> = {};
+
     if (!fullName || !fullName.trim()) {
-      trackFormError({
-        form_name: "checkout_shipping_form",
-        field_name: "fullName",
-        error_message: "Please enter your Full Name",
-      });
-      toast.error("Please enter your Full Name in shipping details");
-      return;
+      errors.fullName = "Please enter your full name";
     }
     const cleanPhone = phone ? phone.replace(/\D/g, "").slice(-10) : "";
     if (cleanPhone.length !== 10) {
-      trackFormError({
-        form_name: "checkout_shipping_form",
-        field_name: "phone",
-        error_message: "Please enter a valid 10-digit Phone Number",
-      });
-      toast.error("Please enter a valid 10-digit Phone Number");
-      return;
+      errors.phone = "Please enter a valid 10-digit mobile number";
     }
+    // Email is optional — validate only if provided
     if (email && email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      trackFormError({
-        form_name: "checkout_shipping_form",
-        field_name: "email",
-        error_message: "Please enter a valid Email Address",
-      });
-      toast.error("Please enter a valid Email Address (or leave it blank)");
-      return;
+      errors.email = "Please enter a valid email address (or leave it blank)";
     }
     if (!street || !street.trim()) {
-      trackFormError({
-        form_name: "checkout_shipping_form",
-        field_name: "street",
-        error_message: "Please enter your Street Address",
-      });
-      toast.error("Please enter your Street Address");
-      return;
+      errors.street = "Please enter your street, house no., or area";
     }
     if (!city || !city.trim()) {
-      trackFormError({
-        form_name: "checkout_shipping_form",
-        field_name: "city",
-        error_message: "Please enter your City",
-      });
-      toast.error("Please enter your City");
-      return;
+      errors.city = "Please enter your city";
     }
     if (!state || !state.trim()) {
+      errors.state = "Please enter your state";
+    }
+    const cleanPin = pinCode ? pinCode.replace(/\D/g, "") : "";
+    if (cleanPin.length !== 6) {
+      errors.pinCode = "Please enter a valid 6-digit PIN code";
+    }
+
+    const firstErrorField = Object.keys(errors)[0];
+    if (firstErrorField) {
+      setFieldErrors(errors);
       trackFormError({
         form_name: "checkout_shipping_form",
-        field_name: "state",
-        error_message: "Please select your State",
+        field_name: firstErrorField,
+        error_message: errors[firstErrorField],
       });
-      toast.error("Please select your State");
+      toast.error(errors[firstErrorField]);
+      const el = document.getElementById(`shipping-${firstErrorField}`);
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth", block: "center" });
+        el.focus({ preventScroll: true });
+      }
       return;
     }
-    if (!pinCode || pinCode.trim().length !== 6) {
-      trackFormError({
-        form_name: "checkout_shipping_form",
-        field_name: "pinCode",
-        error_message: "Please enter a valid 6-digit Pincode",
-      });
-      toast.error("Please enter a valid 6-digit Pincode");
-      return;
-    }
+
+    setFieldErrors({});
 
     // Track shipping and payment info steps
     trackAddShippingInfo("Standard Delivery", products, total);
@@ -786,82 +792,159 @@ export const CartItems = ({ loading, products, setProducts }: PropType) => {
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
-                <div className="space-y-2">
-                  <label className="text-xs font-semibold text-stone-700">Full Name</label>
+                <div className="space-y-1.5">
+                  <label htmlFor="shipping-fullName" className="text-xs font-semibold text-stone-700">
+                    Full Name <span className="text-red-500">*</span>
+                  </label>
                   <input
+                    id="shipping-fullName"
                     type="text"
                     required
                     placeholder="Enter full name"
                     value={shippingDetails.fullName}
-                    onChange={(e) => setShippingDetails({ ...shippingDetails, fullName: e.target.value })}
-                    className="w-full border border-stone-300 rounded-xl px-4 py-3 text-sm focus:border-emerald-600 focus:outline-hidden"
+                    onChange={(e) => {
+                      setShippingDetails({ ...shippingDetails, fullName: e.target.value });
+                      clearFieldError("fullName");
+                    }}
+                    className={`w-full border rounded-xl px-4 py-3 text-sm focus:outline-hidden transition ${
+                      fieldErrors.fullName
+                        ? "border-red-500 bg-red-50/30 ring-2 ring-red-100 focus:border-red-600"
+                        : "border-stone-300 focus:border-emerald-600"
+                    }`}
                   />
+                  {fieldErrors.fullName && (
+                    <p className="text-xs font-semibold text-red-600">{fieldErrors.fullName}</p>
+                  )}
                 </div>
-                <div className="space-y-2">
-                  <label className="text-xs font-semibold text-stone-700">Mobile Number</label>
+                <div className="space-y-1.5">
+                  <label htmlFor="shipping-phone" className="text-xs font-semibold text-stone-700">
+                    Mobile Number <span className="text-red-500">*</span>
+                  </label>
                   <div className="relative">
                     <span className="absolute left-4 top-1/2 -translate-y-1/2 text-sm font-semibold text-stone-500">
                       +91
                     </span>
                     <input
+                      id="shipping-phone"
                       type="tel"
                       required
                       maxLength={10}
                       placeholder="10-digit mobile number"
                       value={shippingDetails.phone}
                       onChange={(e) => handlePhoneChange(e.target.value)}
-                      className="w-full border border-stone-300 rounded-xl pl-12 pr-4 py-3 text-sm focus:border-emerald-600 focus:outline-hidden"
+                      className={`w-full border rounded-xl pl-12 pr-4 py-3 text-sm focus:outline-hidden transition ${
+                        fieldErrors.phone
+                          ? "border-red-500 bg-red-50/30 ring-2 ring-red-100 focus:border-red-600"
+                          : "border-stone-300 focus:border-emerald-600"
+                      }`}
                     />
                   </div>
+                  {fieldErrors.phone && (
+                    <p className="text-xs font-semibold text-red-600">{fieldErrors.phone}</p>
+                  )}
                 </div>
-                <div className="sm:col-span-2 space-y-2">
-                  <label className="text-xs font-semibold text-stone-700">Email Address</label>
+                <div className="sm:col-span-2 space-y-1.5">
+                  <label htmlFor="shipping-email" className="text-xs font-semibold text-stone-700">
+                    Email Address <span className="text-stone-400 font-normal">(Optional)</span>
+                  </label>
                   <input
+                    id="shipping-email"
                     type="email"
-                    required
-                    placeholder="Enter email address"
+                    placeholder="Enter email address (optional)"
                     value={shippingDetails.email}
-                    onChange={(e) => setShippingDetails({ ...shippingDetails, email: e.target.value })}
-                    className="w-full border border-stone-300 rounded-xl px-4 py-3 text-sm focus:border-emerald-600 focus:outline-hidden"
+                    onChange={(e) => {
+                      setShippingDetails({ ...shippingDetails, email: e.target.value });
+                      clearFieldError("email");
+                    }}
+                    className={`w-full border rounded-xl px-4 py-3 text-sm focus:outline-hidden transition ${
+                      fieldErrors.email
+                        ? "border-red-500 bg-red-50/30 ring-2 ring-red-100 focus:border-red-600"
+                        : "border-stone-300 focus:border-emerald-600"
+                    }`}
                   />
+                  {fieldErrors.email && (
+                    <p className="text-xs font-semibold text-red-600">{fieldErrors.email}</p>
+                  )}
                 </div>
-                <div className="sm:col-span-2 space-y-2">
-                  <label className="text-xs font-semibold text-stone-700">Street / House / Area</label>
+                <div className="sm:col-span-2 space-y-1.5">
+                  <label htmlFor="shipping-street" className="text-xs font-semibold text-stone-700">
+                    Street / House / Area <span className="text-red-500">*</span>
+                  </label>
                   <input
+                    id="shipping-street"
                     type="text"
                     required
                     placeholder="Enter flat, house no., building, street and area"
                     value={shippingDetails.street}
-                    onChange={(e) => setShippingDetails({ ...shippingDetails, street: e.target.value })}
-                    className="w-full border border-stone-300 rounded-xl px-4 py-3 text-sm focus:border-emerald-600 focus:outline-hidden"
+                    onChange={(e) => {
+                      setShippingDetails({ ...shippingDetails, street: e.target.value });
+                      clearFieldError("street");
+                    }}
+                    className={`w-full border rounded-xl px-4 py-3 text-sm focus:outline-hidden transition ${
+                      fieldErrors.street
+                        ? "border-red-500 bg-red-50/30 ring-2 ring-red-100 focus:border-red-600"
+                        : "border-stone-300 focus:border-emerald-600"
+                    }`}
                   />
+                  {fieldErrors.street && (
+                    <p className="text-xs font-semibold text-red-600">{fieldErrors.street}</p>
+                  )}
                 </div>
-                <div className="space-y-2">
-                  <label className="text-xs font-semibold text-stone-700">City</label>
+                <div className="space-y-1.5">
+                  <label htmlFor="shipping-city" className="text-xs font-semibold text-stone-700">
+                    City <span className="text-red-500">*</span>
+                  </label>
                   <input
+                    id="shipping-city"
                     type="text"
                     required
                     placeholder="Enter city"
                     value={shippingDetails.city}
-                    onChange={(e) => setShippingDetails({ ...shippingDetails, city: e.target.value })}
-                    className="w-full border border-stone-300 rounded-xl px-4 py-3 text-sm focus:border-emerald-600 focus:outline-hidden"
+                    onChange={(e) => {
+                      setShippingDetails({ ...shippingDetails, city: e.target.value });
+                      clearFieldError("city");
+                    }}
+                    className={`w-full border rounded-xl px-4 py-3 text-sm focus:outline-hidden transition ${
+                      fieldErrors.city
+                        ? "border-red-500 bg-red-50/30 ring-2 ring-red-100 focus:border-red-600"
+                        : "border-stone-300 focus:border-emerald-600"
+                    }`}
                   />
+                  {fieldErrors.city && (
+                    <p className="text-xs font-semibold text-red-600">{fieldErrors.city}</p>
+                  )}
                 </div>
                 <div className="grid grid-cols-2 gap-3">
-                  <div className="space-y-2">
-                    <label className="text-xs font-semibold text-stone-700">State</label>
+                  <div className="space-y-1.5">
+                    <label htmlFor="shipping-state" className="text-xs font-semibold text-stone-700">
+                      State <span className="text-red-500">*</span>
+                    </label>
                     <input
+                      id="shipping-state"
                       type="text"
                       required
                       placeholder="State"
                       value={shippingDetails.state}
-                      onChange={(e) => setShippingDetails({ ...shippingDetails, state: e.target.value })}
-                      className="w-full border border-stone-300 rounded-xl px-4 py-3 text-sm focus:border-emerald-600 focus:outline-hidden"
+                      onChange={(e) => {
+                        setShippingDetails({ ...shippingDetails, state: e.target.value });
+                        clearFieldError("state");
+                      }}
+                      className={`w-full border rounded-xl px-4 py-3 text-sm focus:outline-hidden transition ${
+                        fieldErrors.state
+                          ? "border-red-500 bg-red-50/30 ring-2 ring-red-100 focus:border-red-600"
+                          : "border-stone-300 focus:border-emerald-600"
+                      }`}
                     />
+                    {fieldErrors.state && (
+                      <p className="text-xs font-semibold text-red-600">{fieldErrors.state}</p>
+                    )}
                   </div>
-                  <div className="space-y-2">
-                    <label className="text-xs font-semibold text-stone-700">PIN Code</label>
+                  <div className="space-y-1.5">
+                    <label htmlFor="shipping-pinCode" className="text-xs font-semibold text-stone-700">
+                      PIN Code <span className="text-red-500">*</span>
+                    </label>
                     <input
+                      id="shipping-pinCode"
                       type="text"
                       required
                       maxLength={6}
@@ -872,12 +955,20 @@ export const CartItems = ({ loading, products, setProducts }: PropType) => {
                       onChange={(e) => {
                         const pin = e.target.value.replace(/\D/g, "").slice(0, 6);
                         setShippingDetails({ ...shippingDetails, pinCode: pin });
+                        clearFieldError("pinCode");
                         if (pin.length === 6) {
                           checkPincodeService(pin);
                         }
                       }}
-                      className="w-full border border-stone-300 rounded-xl px-4 py-3 text-sm font-semibold tracking-wider focus:border-emerald-600 focus:outline-hidden"
+                      className={`w-full border rounded-xl px-4 py-3 text-sm font-semibold tracking-wider focus:outline-hidden transition ${
+                        fieldErrors.pinCode
+                          ? "border-red-500 bg-red-50/30 ring-2 ring-red-100 focus:border-red-600"
+                          : "border-stone-300 focus:border-emerald-600"
+                      }`}
                     />
+                    {fieldErrors.pinCode && (
+                      <p className="text-xs font-semibold text-red-600">{fieldErrors.pinCode}</p>
+                    )}
                   </div>
                 </div>
               </div>
@@ -917,15 +1008,18 @@ export const CartItems = ({ loading, products, setProducts }: PropType) => {
               <h3 className="text-lg font-bold text-stone-900 border-b border-stone-100 pb-3">Payment Method</h3>
               
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {/* Razorpay card */}
+                {/* Razorpay / Prepaid card */}
                 <div
                   onClick={() => setPaymentMethod("razorpay")}
-                  className={`border-2 rounded-xl p-4 cursor-pointer flex flex-col justify-between transition ${
+                  className={`relative border-2 rounded-xl p-4 cursor-pointer flex flex-col justify-between transition ${
                     paymentMethod === "razorpay"
-                      ? "border-emerald-600 bg-emerald-50/10"
-                      : "border-stone-200 hover:border-stone-300"
+                      ? "border-emerald-600 bg-emerald-50/60 ring-1 ring-emerald-600/20 shadow-xs"
+                      : "border-emerald-300/80 bg-emerald-50/20 hover:border-emerald-500"
                   }`}
                 >
+                  <span className="absolute -top-2.5 right-3 bg-emerald-700 text-white text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full shadow-xs">
+                    Extra 5% OFF
+                  </span>
                   <div className="flex items-center gap-3">
                     <input
                       type="radio"
@@ -934,9 +1028,12 @@ export const CartItems = ({ loading, products, setProducts }: PropType) => {
                       onChange={() => setPaymentMethod("razorpay")}
                       className="accent-emerald-700 cursor-pointer"
                     />
-                    <span className="text-sm font-bold text-stone-900">Razorpay Secure</span>
+                    <span className="text-sm font-bold text-stone-900">Pay Online (Prepaid)</span>
                   </div>
                   <span className="text-xs text-stone-500 mt-2">UPI, Cards, Wallets, NetBanking</span>
+                  <span className="text-xs font-extrabold text-emerald-700 mt-1.5">
+                    Save ₹{potentialPrepaidDiscount.toLocaleString()} (5% OFF) + FREE Delivery
+                  </span>
                 </div>
 
                 {/* COD card */}
@@ -944,7 +1041,7 @@ export const CartItems = ({ loading, products, setProducts }: PropType) => {
                   onClick={() => setPaymentMethod("cod")}
                   className={`border-2 rounded-xl p-4 cursor-pointer flex flex-col justify-between transition ${
                     paymentMethod === "cod"
-                      ? "border-emerald-600 bg-emerald-50/10"
+                      ? "border-stone-700 bg-stone-50"
                       : "border-stone-200 hover:border-stone-300"
                   }`}
                 >
@@ -954,11 +1051,14 @@ export const CartItems = ({ loading, products, setProducts }: PropType) => {
                       name="paymentMethod"
                       checked={paymentMethod === "cod"}
                       onChange={() => setPaymentMethod("cod")}
-                      className="accent-emerald-700 cursor-pointer"
+                      className="accent-stone-700 cursor-pointer"
                     />
                     <span className="text-sm font-bold text-stone-900">Cash on Delivery</span>
                   </div>
                   <span className="text-xs text-stone-500 mt-2">Pay when you receive the order</span>
+                  <span className="text-[11px] font-semibold text-amber-700 mt-1.5">
+                    No 5% discount · +₹50 COD fee
+                  </span>
                 </div>
               </div>
             </div>
@@ -1067,6 +1167,14 @@ export const CartItems = ({ loading, products, setProducts }: PropType) => {
                     <span>-₹{coinDiscount.toLocaleString()}</span>
                   </li>
                 )}
+                {prepaidDiscount > 0 && (
+                  <li className="flex justify-between text-emerald-700 font-bold">
+                    <span className="flex items-center gap-1">
+                      <ShieldCheck className="w-4 h-4" /> Prepaid Discount (5% OFF)
+                    </span>
+                    <span>-₹{prepaidDiscount.toLocaleString()}</span>
+                  </li>
+                )}
                 <li className="flex justify-between">
                   <span>Shipping</span>
                   <span className="text-emerald-750 font-bold">{paymentMethod === "cod" ? "+₹50" : "FREE"}</span>
@@ -1078,9 +1186,30 @@ export const CartItems = ({ loading, products, setProducts }: PropType) => {
                 </li>
               </ul>
 
-              <div className="p-2.5 bg-emerald-50 rounded-xl border border-emerald-200 text-center text-xs font-bold text-emerald-900 flex items-center justify-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-emerald-700" /> Earn 10 to 20 Tulsi Coins on this order!
-              </div>
+              {paymentMethod === "cod" ? (
+                <button
+                  type="button"
+                  onClick={() => setPaymentMethod("razorpay")}
+                  className="w-full p-3 bg-gradient-to-r from-emerald-50 to-teal-50 hover:from-emerald-100 hover:to-teal-100 border-2 border-dashed border-emerald-400 rounded-xl text-left transition cursor-pointer flex items-center justify-between gap-2"
+                >
+                  <div>
+                    <p className="text-xs font-extrabold text-emerald-900">
+                      Switch to Prepaid &amp; Save ₹{totalPrepaidSavings.toLocaleString()}!
+                    </p>
+                    <p className="text-[11px] font-medium text-emerald-700">
+                      5% OFF (-₹{potentialPrepaidDiscount.toLocaleString()}) + No ₹50 COD fee
+                    </p>
+                  </div>
+                  <span className="shrink-0 rounded-full bg-emerald-700 px-2.5 py-1 text-[10px] font-black uppercase text-white">
+                    Switch
+                  </span>
+                </button>
+              ) : (
+                <div className="p-2.5 bg-emerald-50 rounded-xl border border-emerald-200 text-center text-xs font-bold text-emerald-900 flex items-center justify-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-emerald-700" />
+                  You save ₹{totalPrepaidSavings.toLocaleString()} extra on Prepaid (5% OFF + Free Delivery)!
+                </div>
+              )}
 
               <button
                 type="button"
@@ -1088,7 +1217,11 @@ export const CartItems = ({ loading, products, setProducts }: PropType) => {
                 disabled={placingOrder}
                 className="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-bold py-4 rounded-xl transition shadow-md disabled:bg-stone-300 disabled:cursor-not-allowed flex items-center justify-center gap-2 cursor-pointer text-sm"
               >
-                {placingOrder ? "Placing Order..." : "PLACE ORDER"}
+                {placingOrder
+                  ? "Placing Order..."
+                  : paymentMethod === "razorpay"
+                  ? `PAY ONLINE & SAVE ₹${potentialPrepaidDiscount.toLocaleString()} (₹${finalTotal.toLocaleString()})`
+                  : "PLACE COD ORDER"}
               </button>
             </div>
 
@@ -1172,6 +1305,21 @@ export const CartItems = ({ loading, products, setProducts }: PropType) => {
                 <p className="text-[11px] text-amber-900 font-medium bg-amber-50 p-2.5 rounded-xl border border-amber-200/60 leading-snug">
                   💵 You will pay exact cash to the delivery agent when your package arrives.
                 </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowCodConfirmModal(false);
+                    setPaymentMethod("razorpay");
+                  }}
+                  className="w-full p-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-900 text-xs font-extrabold transition cursor-pointer flex items-center justify-between gap-2"
+                >
+                  <span>
+                    Save ₹{totalPrepaidSavings.toLocaleString()} by switching to Prepaid (5% OFF + No ₹50 COD fee)
+                  </span>
+                  <span className="shrink-0 rounded-full bg-emerald-700 px-2.5 py-0.5 text-[10px] font-black uppercase text-white">
+                    Pay Online
+                  </span>
+                </button>
               </div>
 
               <div className="flex gap-3 pt-1">

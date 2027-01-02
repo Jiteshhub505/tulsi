@@ -9,6 +9,7 @@ import axios from "axios";
 const ITEMS = [
   "BUY 1 GET 1 FREE — PAIN OIL",
   "CODE: BOGO",
+  "EXTRA 5% OFF ON PREPAID ORDERS",
 ];
 
 export default function BogoTopMarquee() {

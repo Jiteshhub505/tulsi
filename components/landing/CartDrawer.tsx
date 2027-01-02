@@ -12,6 +12,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import toast from "react-hot-toast";
 import { BUILTIN_BOGO_CODE, isPainOilProduct } from "@/lib/coupons/bogo";
+import { getPrepaidDiscount } from "@/lib/pricing";
 
 export type ProductType = {
   cartItemId: string;
@@ -457,7 +458,15 @@ export default function CartDrawer() {
               </div>
             </div>
 
-            <div className="pt-2">
+            <div className="pt-2 space-y-2.5">
+              <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs">
+                <span className="font-bold text-emerald-900">
+                  Extra 5% OFF on Prepaid Orders + FREE Delivery
+                </span>
+                <span className="shrink-0 rounded-full bg-emerald-700 px-2 py-0.5 text-[10px] font-black text-white">
+                  Save ₹{getPrepaidDiscount(total)}
+                </span>
+              </div>
               <SheetClose asChild>
                 <Link
                   href="/cart?checkout=true"

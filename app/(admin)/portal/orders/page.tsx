@@ -865,6 +865,11 @@ const Page = () => {
                         -{order.coinsUsed}
                       </span>
                     )}
+                    {Boolean(order.prepaidDiscount && order.prepaidDiscount > 0) && (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 px-1.5 py-0.5 rounded shrink-0">
+                        5% Prepaid: -₹{order.prepaidDiscount}
+                      </span>
+                    )}
                     {Boolean(order.coinsEarned && order.coinsEarned > 0) && (
                       <span className="inline-flex items-center gap-1 text-[10px] font-semibold bg-stone-100 text-stone-700 border border-stone-200 px-1.5 py-0.5 rounded shrink-0">
                         <Coins className="size-2.5 text-amber-600" />

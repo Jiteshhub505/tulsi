@@ -4,6 +4,7 @@ import { getCartUserId } from "@/lib/cart/getCartUserId";
 import { evaluateCartCoupon } from "@/lib/coupons/serverCoupon";
 import { getEffectiveDeliveredQuantity, getStandardUnitPrice } from "@/lib/coupons/bogo";
 import { getActivePriorOrdersCount, getMaxRedeemableCoins } from "@/lib/coins";
+import { getPrepaidDiscount } from "@/lib/pricing";
 import crypto from "crypto";
 
 export const POST = async (req: Request) => {
@@ -139,7 +140,9 @@ export const POST = async (req: Request) => {
       }
     }
 
-    const amount = Math.max(1, subtotalAfterCoupon - coinDiscount);
+    const netAfterCoins = Math.max(0, subtotalAfterCoupon - coinDiscount);
+    const prepaidDiscount = getPrepaidDiscount(netAfterCoins);
+    const amount = Math.max(1, netAfterCoins - prepaidDiscount);
     const earnedCoins = cleanPhone.length === 10 ? Math.floor(Math.random() * 11) + 10 : 0;
 
     const order = await Order.create({
@@ -155,6 +158,7 @@ export const POST = async (req: Request) => {
       coinDiscount: coinDiscount,
       coinsEarned: earnedCoins,
       coinsReverted: false,
+      prepaidDiscount,
     });
 
     // Award bonus coins atomically (create wallet for guest phone if not yet registered)

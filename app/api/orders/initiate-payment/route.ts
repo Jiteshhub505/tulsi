@@ -4,6 +4,7 @@ import { getCartUserId } from "@/lib/cart/getCartUserId";
 import { evaluateCartCoupon } from "@/lib/coupons/serverCoupon";
 import { getStandardUnitPrice } from "@/lib/coupons/bogo";
 import { getActivePriorOrdersCount, getMaxRedeemableCoins } from "@/lib/coins";
+import { getPrepaidDiscount } from "@/lib/pricing";
 import Razorpay from "razorpay";
 
 export const POST = async (req: Request) => {
@@ -84,7 +85,9 @@ export const POST = async (req: Request) => {
       }
     }
 
-    const amount = Math.max(1, subtotalAfterCoupon - coinDiscount);
+    const netAfterCoins = Math.max(0, subtotalAfterCoupon - coinDiscount);
+    const prepaidDiscount = getPrepaidDiscount(netAfterCoins);
+    const amount = Math.max(1, netAfterCoins - prepaidDiscount);
 
     const keyId = process.env.RAZORPAY_KEY_ID || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
     const keySecret = process.env.RAZORPAY_KEY_SECRET;
@@ -116,6 +119,7 @@ export const POST = async (req: Request) => {
       id: rzpOrder.id,
       amount: rzpOrder.amount,
       currency: rzpOrder.currency,
+      prepaidDiscount,
     });
   } catch (error: any) {
     console.error("INITIATE_PAYMENT_ERROR", error);

@@ -68,6 +68,7 @@ export type Order = {
   coinDiscount?: number;
   coinsEarned?: number;
   coinsReverted?: boolean;
+  prepaidDiscount?: number;
   remark?: string;
   shiprocket?: {
     orderId?: number;

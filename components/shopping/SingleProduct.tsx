@@ -1401,10 +1401,13 @@ export default function SingleProduct({
                       <span className="text-xs sm:text-sm text-emerald-950 font-medium">
                         {t("Get")}{" "}
                         <strong className="font-black text-emerald-800">
-                          {t("FREE Delivery")}
+                          Extra 5% OFF + {t("FREE Delivery")}
                         </strong>{" "}
                         {t("on")}{" "}
-                        <strong className="font-black text-stone-950">UPI</strong>
+                        <strong className="font-black text-stone-950">UPI / Prepaid</strong>
+                        <span className="ml-1.5 inline-block rounded-full bg-emerald-700 px-2 py-0.5 text-[10px] font-black text-white align-middle">
+                          Save ₹{Math.round(displayedPrice * 0.05)}
+                        </span>
                       </span>
                     </div>
 
@@ -1733,6 +1736,27 @@ export default function SingleProduct({
               </div>
             </div>
 
+            {/* Prepaid 5% OFF Highlight Banner */}
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-300 bg-gradient-to-r from-emerald-50 via-teal-50/70 to-emerald-50 px-3.5 py-2 text-xs shadow-2xs">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="shrink-0 rounded-full bg-emerald-700 px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-white">
+                  5% OFF
+                </span>
+                <span className="font-bold text-emerald-950 truncate">
+                  Extra 5% OFF + Free Delivery on Prepaid (UPI / Card)
+                </span>
+              </div>
+              <span className="shrink-0 text-[10px] font-black uppercase text-emerald-700">
+                Save ₹{Math.round(
+                  (bogoApplied && isPainOilProduct(product)
+                    ? selectedPack === 1
+                      ? 1798
+                      : 899
+                    : currentPack.price) * 0.05
+                )}
+              </span>
+            </div>
+
             {/* 3-Pillar Badges: COD, Secure Payment, Free Delivery */}
             <div className="bg-stone-100/90 border border-stone-200 rounded-2xl p-3 sm:p-3.5">
               <div className="grid grid-cols-3 gap-2 divide-x divide-stone-300/80 text-center">
@@ -1747,12 +1771,12 @@ export default function SingleProduct({
                 </div>
 
                 <div className="flex flex-col sm:flex-row items-center justify-center gap-2 px-1 pl-2">
-                  <div className="w-8 h-8 rounded-full bg-emerald-100 border border-emerald-200 flex items-center justify-center text-emerald-800 shrink-0">
+                  <div className="w-8 h-8 rounded-full bg-emerald-700 border border-emerald-800 flex items-center justify-center text-white shrink-0">
                     <Lock size={15} />
                   </div>
                   <div className="text-center sm:text-left leading-tight">
-                    <span className="block text-[11px] font-black text-stone-900 uppercase">UPI / Card</span>
-                    <span className="block text-[10px] font-bold text-stone-500">{t("100% Secure")}</span>
+                    <span className="block text-[11px] font-black text-emerald-900 uppercase">Prepaid</span>
+                    <span className="block text-[10px] font-black text-emerald-700">Extra 5% OFF</span>
                   </div>
                 </div>
 
