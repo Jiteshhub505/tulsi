@@ -380,7 +380,7 @@ const Page = () => {
   };
 
   const [statusFilter, setStatusFilter] = useState<
-    "ALL" | "paid" | "created" | "failed" | "cancelled"
+    "ALL" | "not_pushed" | "shipped" | "cancelled" | "created" | "paid"
   >("ALL");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
 
@@ -518,37 +518,73 @@ const Page = () => {
 
   return (
     <div className="space-y-5 p-4 sm:p-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-3">
         <h2 className="text-lg font-bold">Orders</h2>
+      </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 sm:gap-4">
-          <select
-            value={statusFilter}
-            onChange={(e) => {
-              setStatusFilter(e.target.value as any);
-              setPage(1);
-            }}
-            className="border rounded-md px-3 py-1 text-sm font-semibold cursor-pointer"
-          >
-            <option value="ALL">All Statuses</option>
-            <option value="created">Order Placed</option>
-            <option value="paid">Paid</option>
-            <option value="failed">Failed</option>
-            <option value="cancelled">Cancelled</option>
-          </select>
+      {/* Filter & Sort Pills */}
+      <div className="flex flex-wrap items-center gap-2">
+        {(
+          [
+            { id: "ALL", label: "All Orders" },
+            { id: "not_pushed", label: "Not Pushed" },
+            { id: "shipped", label: "Shipped / Pushed" },
+            { id: "cancelled", label: "Cancelled" },
+            { id: "paid", label: "Paid" },
+            { id: "created", label: "COD / Placed" },
+          ] as const
+        ).map((tab) => {
+          const active = statusFilter === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => {
+                setStatusFilter(tab.id);
+                setPage(1);
+              }}
+              className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition cursor-pointer ${
+                active
+                  ? tab.id === "cancelled"
+                    ? "bg-red-600 text-white border-red-600 shadow-xs"
+                    : tab.id === "not_pushed"
+                    ? "bg-amber-600 text-white border-amber-600 shadow-xs"
+                    : "bg-emerald-700 text-white border-emerald-700 shadow-xs"
+                  : "bg-white text-stone-700 border-stone-200 hover:bg-stone-50"
+              }`}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
 
-          <select
-            value={sortOrder}
-            onChange={(e) => {
-              setSortOrder(e.target.value as "asc" | "desc");
-              setPage(1);
-            }}
-            className="border rounded-md px-3 py-1 text-sm font-semibold"
-          >
-            <option value="desc">Newest First</option>
-            <option value="asc">Oldest First</option>
-          </select>
-        </div>
+        <span className="hidden sm:inline-block h-5 w-px bg-stone-300 mx-1" />
+
+        {(
+          [
+            { id: "desc", label: "Newest" },
+            { id: "asc", label: "Oldest" },
+          ] as const
+        ).map((opt) => {
+          const active = sortOrder === opt.id;
+          return (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => {
+                setSortOrder(opt.id);
+                setPage(1);
+              }}
+              className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition cursor-pointer ${
+                active
+                  ? "bg-stone-900 text-white border-stone-900 shadow-xs"
+                  : "bg-white text-stone-700 border-stone-200 hover:bg-stone-50"
+              }`}
+            >
+              {opt.label}
+            </button>
+          );
+        })}
       </div>
 
       {/* Top Summary Metrics */}
